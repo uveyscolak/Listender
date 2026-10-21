@@ -159,6 +159,12 @@ adim_kalip() {
     echo "Not: özel kontrol dosyası yok, yalnız kalıp satırları tarandı ($OZEL_DOSYASI)"
   fi
 
+  # GV-01: sır kalıbına uyan satırın metni çıktıya düşmez; yalnız dosya:satır ve kural yazılır.
+  # Sabit desenler bölünerek yazılır, yoksa bu satır kendi taramasına takılır.
+  perl -i -pe 'if (/^([^\t]*\t([^\t]*)\t)(.*?:\d+:)(.*?)(\t\d+)?$/) { my ($on, $kural, $yer, $metin, $son) = ($1, $2, $3, $4, $5 // "");
+    if ($kural =~ /GV-01/ || $metin =~ /sk_l[i]ve_|eyJhbGci[O]i|-----BEG[I]N/ || $metin =~ /(api[_-]?key|secret|token|password|passwd|sifre|parola|service_role)["\x27]?\s*[:=]\s*["\x27][^"\x27 ]{12,}/i) {
+      $_ = "$on$yer sır deseni (değer gizlendi)$son\n"; } }' "$bulgular"
+
   if [ "$kip" = hizli ]; then
     # Eklenen satırlar: izlenen dosyada git diff -U0 HEAD'in + satırları, izlenmeyen dosyada bütün satırlar (*).
     local eklenen="$gecici/eklenen.tsv"
@@ -184,6 +190,9 @@ adim_kalip() {
     mv "$bulgular.2" "$bulgular"
   fi
 
+  bulgu_yaz() {
+    awk -F'\t' -v s="$1" '$1 == s { if (index($3, "(değer gizlendi)") && match($3, /:[0-9]+:/)) print "  " substr($3, 1, RSTART + RLENGTH - 2) " · " $2 " · sır deseni (değer gizlendi)"; else print "  " $2 "  " $3 }' "$bulgular"
+  }
   local kaldiran uyaran
   kaldiran=$(awk -F'\t' '$1 == "kaldirir"' "$bulgular" | wc -l | tr -d ' ')
   uyaran=$(awk -F'\t' '$1 == "uyarir"' "$bulgular" | wc -l | tr -d ' ')
@@ -195,11 +204,11 @@ adim_kalip() {
   fi
   if [ "$kaldiran" -gt 0 ]; then
     echo "Kıran eşleşmeler ($kaldiran):"
-    awk -F'\t' '$1 == "kaldirir" { print "  " $2 "  " $3 }' "$bulgular"
+    bulgu_yaz kaldirir
   fi
   if [ "$uyaran" -gt 0 ]; then
     echo "Uyarılar, inceleyici bakar ($uyaran):"
-    awk -F'\t' '$1 == "uyarir" { print "  " $2 "  " $3 }' "$bulgular"
+    bulgu_yaz uyarir
   fi
   echo "Kural başına eşleşme:"
   if [ -s "$bulgular" ]; then
