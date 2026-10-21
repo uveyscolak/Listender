@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# pre-commit kancası: Kod Yazdırma Yöntemi'nin "Commit kancaları" sözleşmesi.
+# Bağlama: git config core.hooksPath .githooks
+# Merkez kopya: /Volumes/DEPO/2. BEYİN/.claude/kontrolSablonlari/pre-commit
+
+set -o pipefail
+export LC_ALL=en_US.UTF-8
+
+depo_koku="$(git rev-parse --show-toplevel)" || exit 1
+cd "$depo_koku" || exit 1
+
+# 1. Commit'e giren dosyalar; .env engeli
+dosyalar=()
+while IFS= read -r -d '' yol; do
+  dosyalar+=("$yol")
+done < <(git -c core.quotepath=off diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ "${#dosyalar[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+env_deseni='(^|/)\.env($|\.)'
+for yol in "${dosyalar[@]}"; do
+  if [[ "$yol" =~ $env_deseni ]] && [ "$(basename "$yol")" != ".env.example" ]; then
+    echo "Commit durdu: $yol bir .env dosyası; commit'e yalnız .env.example girer (GV-02)" >&2
+    exit 1
+  fi
+done
+
+# 2. Sır taraması: eklenen satırlar önce değişkene alınır, boru içinde grep -q kullanılmaz
+sir_deseni='(api[_-]?key|secret|token|password|passwd|service_role)["'"'"']?\s*[:=]\s*["'"'"'][^"'"'"' ]{12,}'
+sabit_desen='sk''_live_|eyJhbGc''iOi|-----BEG''IN'
+sir_bulunan=""
+for yol in "${dosyalar[@]}"; do
+  [ "$(basename "$yol")" = ".env.example" ] && continue
+  eklenen="$(git diff --cached -U0 -- "$yol" | grep -E '^\+' | grep -vE '^\+\+\+ ')"
+  [ -z "$eklenen" ] && continue
+  if grep -Eiq -e "$sir_deseni" <<< "$eklenen" || grep -Eq -e "$sabit_desen" <<< "$eklenen"; then
+    sir_bulunan="$sir_bulunan $yol"
+  fi
+done
+if [ -n "$sir_bulunan" ]; then
+  echo "Commit durdu: eklenen satırlarda sır şüphesi var (GV-01):$sir_bulunan" >&2
+  echo "Değeri koddan çıkar, ortam değişkeninden oku." >&2
+  exit 1
+fi
+
+# 3. Uygulanmış migration düzenlenmez
+duzenlenen_migration="$(git -c core.quotepath=off diff --cached --diff-filter=M --name-only -- '*migrations*')"
+if [ -n "$duzenlenen_migration" ]; then
+  echo "Commit durdu: uygulanmış migration düzenlenmiş (VR-02); değişikliği yeni migration ile yap:" >&2
+  printf '  %s\n' $duzenlenen_migration >&2
+  exit 1
+fi
+
+# 4. Hızlı kontrol
+if [ ! -x scripts/kontrol.sh ]; then
+  echo "Commit durdu: scripts/kontrol.sh yok ya da çalıştırılamıyor" >&2
+  exit 1
+fi
+if ! scripts/kontrol.sh hizli "${dosyalar[@]}"; then
+  echo "Commit durdu: scripts/kontrol.sh hizli geçmedi (GT-04)" >&2
+  exit 1
+fi
+exit 0

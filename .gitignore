@@ -23,3 +23,6 @@ brain/
 # Resources/Listender-icon.svg repoya girer, .iconset ve ara PNG'ler girmez
 *.iconset/
 Resources/icon-*.png
+# kontrol: ortam ve derleme çıktısı
+.env*
+!.env.example

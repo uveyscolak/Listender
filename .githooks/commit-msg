@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# commit-msg kancası: commit mesajı biçimi (Kod Yazdırma Yöntemi, GT-03).
+# İlk satır "Alan: ne değişti" biçimindedir; ardından yalnız boş satır ve Co-Authored-By: satırları gelebilir.
+# "Merge " ile başlayan birleştirme mesajı denetlenmez; feat:, fix: gibi İngilizce önek durdurulur.
+# Merkez kopya: /Volumes/DEPO/2. BEYİN/.claude/kontrolSablonlari/commit-msg
+
+export LC_ALL=en_US.UTF-8
+
+mesaj_dosyasi="$1"
+ilk_satir=""
+satir_no=0
+hata=""
+desen='^[^:]{2,40}: .+$'
+ortak_yazar='^Co-Authored-By: '
+ingilizce_onek='^(feat|fix|chore|docs|refactor|test)(\([^)]*\))?!?: '
+yasak_sifat='harika|mükemmel|kusursuz|Harika|Mükemmel|Kusursuz|HARİKA|MÜKEMMEL|KUSURSUZ'
+
+while IFS= read -r satir || [ -n "$satir" ]; do
+  case "$satir" in "#"*) continue ;; esac
+  satir_no=$((satir_no + 1))
+  if [ "$satir_no" -eq 1 ]; then
+    ilk_satir="$satir"
+    continue
+  fi
+  if [ -n "$satir" ] && [[ ! "$satir" =~ $ortak_yazar ]]; then
+    hata="mesaj tek satır olur; ilk satırdan sonra yalnız boş satır ve Co-Authored-By: satırı gelebilir"
+  fi
+done < "$mesaj_dosyasi"
+
+case "$ilk_satir" in Merge\ *) exit 0 ;; esac
+
+if [[ ! "$ilk_satir" =~ $desen ]]; then
+  hata="ilk satır \"Alan: ne değişti\" biçiminde olur (alan 2-40 karakter, ardından iki nokta ve boşluk): \"$ilk_satir\""
+fi
+if [[ "$ilk_satir" =~ $ingilizce_onek ]]; then
+  hata="önek yok, Alan: ne değişti (feat:, fix:, chore:, docs:, refactor:, test: kullanılmaz)"
+fi
+if [[ "$ilk_satir" =~ $yasak_sifat ]]; then
+  hata="mesajda reklam sıfatı (harika, mükemmel, kusursuz) geçmez"
+fi
+
+if [ -n "$hata" ]; then
+  echo "Commit durdu: $hata (GT-03)" >&2
+  exit 1
+fi
+exit 0
