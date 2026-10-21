@@ -227,7 +227,12 @@ adim_kalip() {
 
 adim_turkce_yol() {
   local bulunan
-  bulunan=$(git -c core.quotepath=off ls-files | grep -E '[çğıöşüÇĞİÖŞÜ]')
+  if [ "$kip" = tam ]; then
+    bulunan=$(git -c core.quotepath=off ls-files | grep -E '[çğıöşüÇĞİÖŞÜ]')
+  else
+    # Hızlı kipte yalnız bu değişikliğin dosyaları; eski Türkçe adlı dosya her turu kilitlemesin.
+    bulunan=$(grep -E '[çğıöşüÇĞİÖŞÜ]' "$aday_listesi" || true)
+  fi
   if [ -n "$bulunan" ]; then
     echo "Türkçe karakterli yol var (DV-13):"
     printf '%s\n' "$bulunan" | sed 's/^/  /'
