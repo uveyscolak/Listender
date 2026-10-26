@@ -35,6 +35,12 @@ public final class Cozumleyici: @unchecked Sendable {
         let yapilandirma = WhisperKitConfig(
             model: Ayarlar.modelAdi,
             downloadBase: Ayarlar.modelKlasoru,
+            // macOS 27.0.1'den sonra varsayılan ayar (kodlayıcı Neural Engine'de)
+            // 12 sn sesi 2,3 sn'de çözüyordu; kodlayıcı ekran kartında 1,7 sn.
+            // Dört ayar aynı sesle ölçüldü, en hızlısı bu (2026-10-26).
+            computeOptions: ModelComputeOptions(
+                audioEncoderCompute: .cpuAndGPU,
+                textDecoderCompute: .cpuAndNeuralEngine),
             prewarm: true,
             load: true,
             download: true)
@@ -42,10 +48,12 @@ public final class Cozumleyici: @unchecked Sendable {
         let motor = try await WhisperKit(yapilandirma)
         whisper = motor
 
-        // Isınma: 1 sn sessizlik çöz, CoreML/ANE hattını ısıt. Hatası kritik değil.
+        // Isınma: kısık gürültü çöz, CoreML hattını ısıt. Hatası kritik değil.
         durumBildir("Isınıyor…")
-        let sessizlik = [Float](repeating: 0, count: Int(Ayarlar.ornekleme))
-        _ = try? await motor.transcribe(audioArray: sessizlik, decodeOptions: cozmeSecenekleri())
+        let gurultu = (0..<Int(Ayarlar.ornekleme * Ayarlar.isinmaSaniye)).map { _ in
+            Float.random(in: -Ayarlar.isinmaGurultuTepe...Ayarlar.isinmaGurultuTepe)
+        }
+        _ = try? await motor.transcribe(audioArray: gurultu, decodeOptions: cozmeSecenekleri())
 
         durumBildir("Hazır")
         Gunluk.yaz("model hazır: \(Ayarlar.modelAdi)")

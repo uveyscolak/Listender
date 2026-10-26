@@ -59,6 +59,12 @@ public enum Ayarlar {
 
     public static let dil = "tr"   // sabit, otomatik algılama yok
 
+    /// Açılış ısınmasında çözülen kısık gürültünün süresi ve tepesi. Sessizlikle
+    /// ısınma ekran kartındaki kodlayıcıyı ısıtmıyor, ilk gerçek dikte 7 sn
+    /// sürüyordu; bu gürültüyle 1,7 sn (ölçüm 2026-10-26).
+    public static let isinmaSaniye: Double = 3
+    public static let isinmaGurultuTepe: Float = 0.05
+
     // MARK: Temizlik
 
     /// Bağımsız token olarak her yerde silinen dolgular.
