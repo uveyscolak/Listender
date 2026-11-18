@@ -51,8 +51,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
     private var erisilebilirlikVar = false
 
     private var tusDinleyici: TusDinleyici!
-    /// Kayıt tuşuna basılınca çalan müziği durdurur; açılıştan önce uygulama hedefi verir.
-    public var muzikDuraklatici: MuzikDuraklatici?
+    /// Kayıt tuşu basılıyken çıkış sesini kapatır; açılıştan önce uygulama hedefi verir.
+    public var sesKisici: SesKisici?
     /// Menüde İzinler'in üstüne eklenen satırlar; açılıştan önce uygulama hedefi verir.
     public var ekMenuOgeleri: [NSMenuItem] = []
 
@@ -98,8 +98,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
 
         tusDinleyici = TusDinleyici(
             tus: KullaniciAyarlari.kayitTusu,
-            basildi: { [weak self] in self?.kaydiBaslat(); self?.muzikDuraklatici?.tusBasildi() },
-            birakildi: { [weak self] in self?.kaydiBitir(); self?.muzikDuraklatici?.tusBirakildi() })
+            basildi: { [weak self] in self?.kaydiBaslat(); self?.sesKisici?.tusBasildi() },
+            birakildi: { [weak self] in self?.kaydiBitir(); self?.sesKisici?.tusBirakildi() })
         tusDinleyici.izinSorunu = { [weak self] sorunVar in
             guard let self else { return }
             if sorunVar {

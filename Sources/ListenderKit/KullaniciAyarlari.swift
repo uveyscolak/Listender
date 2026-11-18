@@ -23,11 +23,12 @@ public enum KullaniciAyarlari {
         }
     }
 
-    static let kayittaMuzigiDurdurAnahtari = "kayittaMuzigiDurdur"
+    /// Anahtar eski "Kayıtta müziği durdur" ayarınınkidir; onu açmış kullanıcıda bu ayar da açık gelir.
+    static let kayittaSesiKisAnahtari = "kayittaMuzigiDurdur"
 
-    /// Kayıt tuşu basılıyken çalan müzik durdurulsun mu. Hiç yazılmamışsa kapalı.
-    public static var kayittaMuzigiDurdur: Bool {
-        get { depo.bool(forKey: kayittaMuzigiDurdurAnahtari) }
-        set { depo.set(newValue, forKey: kayittaMuzigiDurdurAnahtari) }
+    /// Kayıt tuşu basılıyken çıkış cihazının sesi kapatılsın mı. Hiç yazılmamışsa kapalı.
+    public static var kayittaSesiKis: Bool {
+        get { depo.bool(forKey: kayittaSesiKisAnahtari) }
+        set { depo.set(newValue, forKey: kayittaSesiKisAnahtari) }
     }
 }

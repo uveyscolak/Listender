@@ -309,8 +309,13 @@ if CommandLine.arguments.dropFirst().first == "listender-tus-testi" {
 let uygulama = NSApplication.shared
 MainActor.assumeIsolated {
     let delege = UygulamaDelegesi()
-    delege.muzikDuraklatici = MuzikDuraklatici(okuyucu: CoreAudioSesCikisi(), gonderici: SistemMedyaTusu())
-    delege.ekMenuOgeleri = [MuzikDurdurmaOgesi(), .separator()]
+    let sesKisici = SesKisici(cihaz: CoreAudioCikisCihazi())
+    delege.sesKisici = sesKisici
+    // Delege dosyası satır sınırında olduğu için kapanış burada dinlenir.
+    NotificationCenter.default.addObserver(
+        forName: NSApplication.willTerminateNotification, object: nil, queue: nil
+    ) { _ in sesKisici.kapanirkenSesiAc() }
+    delege.ekMenuOgeleri = [SesKismaOgesi(), .separator()]
     uygulama.delegate = delege
     // Delege NSApplication tarafından zayıf tutulur; süreç boyunca yaşasın.
     Sabitler.delege = delege

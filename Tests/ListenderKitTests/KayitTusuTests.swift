@@ -84,14 +84,20 @@ final class KullaniciAyarlariTests {
         #expect(KullaniciAyarlari.kayitTusu == .varsayilan)
     }
 
-    @Test("Kayıtta müziği durdurma hiç yazılmamışsa kapalı")
-    func muzikDurdurmaVarsayilaniKapali() {
-        #expect(KullaniciAyarlari.kayittaMuzigiDurdur == false)
+    @Test("Kayıtta sesi kısma hiç yazılmamışsa kapalı")
+    func sesKismaVarsayilaniKapali() {
+        #expect(KullaniciAyarlari.kayittaSesiKis == false)
     }
 
-    @Test("Açılan müzik durdurma ayarı geri okunuyor")
-    func muzikDurdurmaYazVeOku() {
-        KullaniciAyarlari.kayittaMuzigiDurdur = true
-        #expect(KullaniciAyarlari.kayittaMuzigiDurdur == true)
+    @Test("Açılan ses kısma ayarı geri okunuyor")
+    func sesKismaYazVeOku() {
+        KullaniciAyarlari.kayittaSesiKis = true
+        #expect(KullaniciAyarlari.kayittaSesiKis == true)
+    }
+
+    @Test("Eski müzik durdurma ayarını açmış kullanıcıda ses kısma açık gelir")
+    func eskiMuzikAyariSesKismayiAcar() {
+        depo.set(true, forKey: "kayittaMuzigiDurdur")
+        #expect(KullaniciAyarlari.kayittaSesiKis == true)
     }
 }
