@@ -83,4 +83,15 @@ final class KullaniciAyarlariTests {
         depo.set("olmayan-tus-degeri", forKey: KullaniciAyarlari.kayitTusuAnahtari)
         #expect(KullaniciAyarlari.kayitTusu == .varsayilan)
     }
+
+    @Test("Kayıtta müziği durdurma hiç yazılmamışsa kapalı")
+    func muzikDurdurmaVarsayilaniKapali() {
+        #expect(KullaniciAyarlari.kayittaMuzigiDurdur == false)
+    }
+
+    @Test("Açılan müzik durdurma ayarı geri okunuyor")
+    func muzikDurdurmaYazVeOku() {
+        KullaniciAyarlari.kayittaMuzigiDurdur = true
+        #expect(KullaniciAyarlari.kayittaMuzigiDurdur == true)
+    }
 }

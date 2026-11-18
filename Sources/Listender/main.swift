@@ -309,6 +309,8 @@ if CommandLine.arguments.dropFirst().first == "listender-tus-testi" {
 let uygulama = NSApplication.shared
 MainActor.assumeIsolated {
     let delege = UygulamaDelegesi()
+    delege.muzikDuraklatici = MuzikDuraklatici(okuyucu: CoreAudioSesCikisi(), gonderici: SistemMedyaTusu())
+    delege.ekMenuOgeleri = [MuzikDurdurmaOgesi(), .separator()]
     uygulama.delegate = delege
     // Delege NSApplication tarafından zayıf tutulur; süreç boyunca yaşasın.
     Sabitler.delege = delege

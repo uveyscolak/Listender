@@ -22,4 +22,12 @@ public enum KullaniciAyarlari {
             depo.set(newValue.rawValue, forKey: kayitTusuAnahtari)
         }
     }
+
+    static let kayittaMuzigiDurdurAnahtari = "kayittaMuzigiDurdur"
+
+    /// Kayıt tuşu basılıyken çalan müzik durdurulsun mu. Hiç yazılmamışsa kapalı.
+    public static var kayittaMuzigiDurdur: Bool {
+        get { depo.bool(forKey: kayittaMuzigiDurdurAnahtari) }
+        set { depo.set(newValue, forKey: kayittaMuzigiDurdurAnahtari) }
+    }
 }

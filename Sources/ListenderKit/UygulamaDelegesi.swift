@@ -51,6 +51,10 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
     private var erisilebilirlikVar = false
 
     private var tusDinleyici: TusDinleyici!
+    /// Kayıt tuşuna basılınca çalan müziği durdurur; açılıştan önce uygulama hedefi verir.
+    public var muzikDuraklatici: MuzikDuraklatici?
+    /// Menüde İzinler'in üstüne eklenen satırlar; açılıştan önce uygulama hedefi verir.
+    public var ekMenuOgeleri: [NSMenuItem] = []
 
     public override init() {
         super.init()
@@ -94,8 +98,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
 
         tusDinleyici = TusDinleyici(
             tus: KullaniciAyarlari.kayitTusu,
-            basildi: { [weak self] in self?.kaydiBaslat() },
-            birakildi: { [weak self] in self?.kaydiBitir() })
+            basildi: { [weak self] in self?.kaydiBaslat(); self?.muzikDuraklatici?.tusBasildi() },
+            birakildi: { [weak self] in self?.kaydiBitir(); self?.muzikDuraklatici?.tusBirakildi() })
         tusDinleyici.izinSorunu = { [weak self] sorunVar in
             guard let self else { return }
             if sorunVar {
@@ -195,6 +199,7 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         llmAciklama.isEnabled = false
         menu.addItem(llmAciklama)
         menu.addItem(.separator())
+        for oge in ekMenuOgeleri { menu.addItem(oge) }
 
         let izinlerMenu = NSMenu()
         girisIzlemeOgesi = NSMenuItem(
