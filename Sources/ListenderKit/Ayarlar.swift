@@ -55,6 +55,23 @@ public enum Ayarlar {
     /// saniyelik basmada anlamlı bir cümle söylenmiş olamaz.
     public static let halusinasyonKisaSaniye: Double = 1.0
 
+    /// Sondaki sessizlik kırpması. Normalize edilmiş oda uğultusunda whisper
+    /// metnin sonuna "Altyazı M.K." gibi kalıp uyduruyor; kuyruk whisper'a
+    /// gitmeden atılır. Konuşma mutlak eşikle değil kaydın en yüksek pencere
+    /// RMS'ine oranla ayrılır, çünkü kablosuz mikrofonda konuşmanın kendisi
+    /// çok kısık (RMS ~0,009-0,015) geliyor.
+    public static let kirpmaPencereSaniye: Double = 0.05
+    /// En yüksek pencerenin yüzde beşi (-26 dB): sessiz söylenen son kelime
+    /// bunun üstünde kalır, oda uğultusu altına düşer. Uğultu daha yüksekse
+    /// kırpma olmaz, kayıt bugünkü gibi gider.
+    public static let kirpmaEsikOrani: Float = 0.05
+    /// Son konuşma penceresinden sonra bırakılan ses: kısık son harfler
+    /// (s, ş, f) eşiğin altında kalsa da kesilmesin.
+    public static let kirpmaPaySaniye: Double = 0.5
+    /// Kırpılmış kayıt bundan kısa kalacaksa (konuşma yalnız ön kayıttaysa)
+    /// kırpma yapılmaz, kayıt olduğu gibi gider.
+    public static let kirpmaEnKisaKalanSaniye: Double = 1.0
+
     // MARK: Whisper
 
     public static let dil = "tr"   // sabit, otomatik algılama yok

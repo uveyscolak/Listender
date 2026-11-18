@@ -86,7 +86,11 @@ public final class Cozumleyici: @unchecked Sendable {
     public func cozumleAyrintili(_ ornekler: [Float]) async throws -> Sonuc {
         guard let whisper else { throw Hata.modelYuklenmedi }
 
-        let hazir = tepeNormalize(ornekler)
+        let kirpilmis = sondakiSessizligiKirp(ornekler)
+        Gunluk.yaz(String(format: "sondaki sessizlik kırpıldı: %.2f sn",
+                          Double(ornekler.count - kirpilmis.count) / Ayarlar.ornekleme))
+
+        let hazir = tepeNormalize(kirpilmis)
         let sonuclar: [TranscriptionResult] = try await whisper.transcribe(
             audioArray: hazir, decodeOptions: cozmeSecenekleri())
 
@@ -157,6 +161,35 @@ public final class Cozumleyici: @unchecked Sendable {
         guard let tepe = ornekler.map(abs).max(), tepe > 0 else { return ornekler }
         let katsayi = Ayarlar.normalizeTepe / tepe
         return ornekler.map { $0 * katsayi }
+    }
+
+    /// Kaydın sonundaki sessiz kuyruğu atar; baştaki sese dokunmaz.
+    /// Normalize edilmiş oda uğultusunda whisper metnin sonuna "Altyazı M.K."
+    /// gibi kalıp uyduruyor, bu yüzden kırpma normalizasyondan önce yapılır.
+    ///
+    /// Ses `kirpmaPencereSaniye`'lik pencerelere bölünür; RMS'i kaydın en
+    /// yüksek pencere RMS'inin `kirpmaEsikOrani` katının altında kalan son
+    /// pencereler kuyruk sayılır. Son konuşma penceresinden sonra
+    /// `kirpmaPaySaniye` kadar ses bırakılır. Geriye
+    /// `kirpmaEnKisaKalanSaniye`'den kısa ses kalacaksa ya da kuyruk paydan
+    /// kısaysa girdi olduğu gibi döner.
+    func sondakiSessizligiKirp(_ ornekler: [Float]) -> [Float] {
+        let pencere = Int(Ayarlar.ornekleme * Ayarlar.kirpmaPencereSaniye)
+        let pencereRMSleri = stride(from: 0, to: ornekler.count, by: pencere).map {
+            rmsHesapla(Array(ornekler[$0..<min($0 + pencere, ornekler.count)]))
+        }
+
+        guard let enYuksekRMS = pencereRMSleri.max(),
+              let sonKonusmaPenceresi = pencereRMSleri.lastIndex(
+                where: { $0 >= enYuksekRMS * Ayarlar.kirpmaEsikOrani })
+        else { return ornekler }
+
+        let bitis = (sonKonusmaPenceresi + 1) * pencere
+            + Int(Ayarlar.ornekleme * Ayarlar.kirpmaPaySaniye)
+        let enKisaKalan = Int(Ayarlar.ornekleme * Ayarlar.kirpmaEnKisaKalanSaniye)
+        guard bitis < ornekler.count, bitis >= enKisaKalan else { return ornekler }
+
+        return Array(ornekler[..<bitis])
     }
 
     private func modelDiskteVarMi() -> Bool {

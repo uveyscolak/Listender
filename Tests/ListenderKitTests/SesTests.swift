@@ -65,6 +65,96 @@ struct NormalizasyonTests {
     }
 }
 
+@Suite("Sondaki sessizlik kırpma")
+struct SessizlikKirpmaTests {
+
+    private let cozumleyici = Cozumleyici()
+
+    /// Belirli frekans ve genlikte, `saniye` uzunluğunda sinüs. Sentetik ses
+    /// rastgelelik taşımasın diye gürültü yerine sinüs kullanılıyor: 220 Hz
+    /// kısık konuşma, 60 Hz oda uğultusu, 4 kHz sessiz son harf.
+    private func sinus(_ frekans: Double, genlik: Float, saniye: Double) -> [Float] {
+        let sayi = Int(Ayarlar.ornekleme * saniye)
+        return (0..<sayi).map {
+            Float(sin(2 * Double.pi * frekans * Double($0) / Ayarlar.ornekleme)) * genlik
+        }
+    }
+
+    /// Kablosuz mikrofondaki kısık konuşma: tepe 0,02, RMS ~0,014.
+    private func konusma(_ saniye: Double) -> [Float] { sinus(220, genlik: 0.02, saniye: saniye) }
+
+    /// Oda uğultusu: konuşmanın en yüksek penceresinin ~%2,5'i, eşiğin altında.
+    private func ugultu(_ saniye: Double) -> [Float] { sinus(60, genlik: 0.0005, saniye: saniye) }
+
+    @Test("Sessiz kuyruk konuşmanın yarım saniye sonrasına kadar kırpılır")
+    func kuyrukKirpilir() {
+        // 0,5 sn ön kayıt + 1,5 sn konuşma + 2 sn uğultu = 4 sn (64.000 örnek).
+        // Konuşma 2,0 sn'de biter; elle: 2,0 + 0,5 pay = 2,5 sn = 40.000 örnek.
+        let girdi = ugultu(0.5) + konusma(1.5) + ugultu(2.0)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi).count == 40_000)
+    }
+
+    @Test("Kırpma sesin başına dokunmaz")
+    func basKorunur() {
+        let girdi = ugultu(0.5) + konusma(1.5) + ugultu(2.0)
+        let cikti = cozumleyici.sondakiSessizligiKirp(girdi)
+        #expect(cikti == Array(girdi.prefix(cikti.count)))
+    }
+
+    @Test("Kısık son harf kesilmez")
+    func kisikSonHarfKalir() {
+        // Konuşmanın sonunda 0,15 sn'lik kısık "s": tepe 0,0008, eşiğin altında.
+        // Pay onu örtmeli: çıktı en az son harfin bittiği 2,15 sn'ye kadar sürer.
+        let girdi = ugultu(0.5) + konusma(1.5) + sinus(4000, genlik: 0.0008, saniye: 0.15)
+            + ugultu(2.0)
+        let sonHarfBitisi = Int(Ayarlar.ornekleme * 2.15)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi).count >= sonHarfBitisi)
+    }
+
+    @Test("Kuyruksuz ses değişmez")
+    func kuyruksuzDegismez() {
+        let girdi = ugultu(0.5) + konusma(2.0)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi) == girdi)
+    }
+
+    @Test("Pay kadar kuyruğu olan ses değişmez")
+    func payKadarKuyrukDegismez() {
+        let girdi = ugultu(0.5) + konusma(1.5) + ugultu(0.5)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi) == girdi)
+    }
+
+    @Test("Baştan sona kısık uğultu olduğu gibi kalır")
+    func tamamenKisikDegismez() {
+        let girdi = ugultu(3.0)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi) == girdi)
+    }
+
+    @Test("Tamamen sıfır ses olduğu gibi kalır")
+    func sifirDegismez() {
+        let girdi = [Float](repeating: 0, count: 32_000)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi) == girdi)
+    }
+
+    @Test("Boş dizi çökmez")
+    func bosCokmez() {
+        #expect(cozumleyici.sondakiSessizligiKirp([]).isEmpty)
+    }
+
+    @Test("Geriye bir saniyeden az kalacaksa kırpılmaz")
+    func cokKisaKalacaksaKirpilmaz() {
+        // Ses yalnız ilk 0,45 sn'de: 0,45 + 0,5 pay = 0,95 sn, sınırın altında.
+        let girdi = konusma(0.45) + ugultu(3.0)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi) == girdi)
+    }
+
+    @Test("Geriye tam bir saniye kalacaksa kırpılır")
+    func tamBirSaniyeKalirsaKirpilir() {
+        // Ses ilk 0,5 sn'de: 0,5 + 0,5 pay = 1,0 sn = 16.000 örnek, sınırın kendisi.
+        let girdi = konusma(0.5) + ugultu(3.0)
+        #expect(cozumleyici.sondakiSessizligiKirp(girdi).count == 16_000)
+    }
+}
+
 @Suite("Ayarlar tutarlılığı")
 struct AyarTests {
 
