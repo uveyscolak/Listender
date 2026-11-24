@@ -285,6 +285,23 @@ struct PreRollTests {
         #expect(Kaydedici.sonOrnekler([[1, 2]], enFazla: 10) == [1, 2])
     }
 
+    @Test("Kayıt başlarken en çok 0,5 sn pre-roll girer, büyük bloklarda bile")
+    func kaydaGirenPreRoll() {
+        let kaydedici = Kaydedici()
+        for _ in 0..<5 { kaydedici.ornekEkle([Float](repeating: 0.1, count: 1_600)) }  // 5 × 100 ms
+        kaydedici.kaydiBaslat()
+        #expect(kaydedici.kaydiBitir().count == Int(Ayarlar.preRollSaniye * Ayarlar.ornekleme))
+    }
+
+    @Test("onKayitAl false ise pre-roll kayda girmez")
+    func preRollsuzKayit() {
+        let kaydedici = Kaydedici()
+        for _ in 0..<5 { kaydedici.ornekEkle([Float](repeating: 0.1, count: 1_600)) }
+        kaydedici.kaydiBaslat(onKayitAl: false)
+        kaydedici.ornekEkle([Float](repeating: 0.2, count: 800))
+        #expect(kaydedici.kaydiBitir() == [Float](repeating: 0.2, count: 800))
+    }
+
     @Test("Sınır sıfırsa hiç örnek alınmaz")
     func sonOrneklerSifir() {
         #expect(Kaydedici.sonOrnekler([[1, 2]], enFazla: 0).isEmpty)

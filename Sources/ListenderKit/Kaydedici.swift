@@ -11,9 +11,6 @@ import Foundation
 /// Dönüşüm `AVAudioConverter` ile tap içinde yapılır. Ses diske hiç yazılmaz.
 public final class Kaydedici {
 
-    /// Blok boyu 30 ms — düşük gecikme, makul callback yükü.
-    private static let blokOrnek = AVAudioFrameCount(Ayarlar.ornekleme * 0.03)
-
     private let motor = AVAudioEngine()
     private var donusturucu: AVAudioConverter?
     private let hedefBicim = AVAudioFormat(
@@ -147,7 +144,11 @@ public final class Kaydedici {
     private func tampondanAl(_ tampon: AVAudioPCMBuffer) {
         sonBlokZamani = Date()
         guard let donusturucu, let ornekler = donustur(tampon, donusturucu) else { return }
+        ornekEkle(ornekler)
+    }
 
+    /// 16 kHz mono örnekleri kayda ya da pre-roll'a ekler.
+    func ornekEkle(_ ornekler: [Float]) {
         kilit.lock()
         defer { kilit.unlock() }
 

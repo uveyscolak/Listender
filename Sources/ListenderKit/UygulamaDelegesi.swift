@@ -459,8 +459,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
 
     private func isle(_ ses: [Float], sure: TimeInterval) async {
         let rms = rmsHesapla(ses)
-        Gunluk.yaz(String(format: "kayıt %.1f sn, %d örnek, RMS=%.4f",
-                          Double(ses.count) / Ayarlar.ornekleme, ses.count, rms))
+        Gunluk.yaz(String(format: "kayıt %.1f sn (tuş %.1f sn), %d örnek, RMS=%.4f",
+                          Double(ses.count) / Ayarlar.ornekleme, sure, ses.count, rms))
 
         // Sessizlik kapısı: sinyal yoksa whisper'a hiç gitme, normalize edilmiş
         // gürültü halüsinasyon üretir.
