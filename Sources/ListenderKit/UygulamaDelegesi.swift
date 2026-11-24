@@ -400,7 +400,7 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         uyariyiKapat()
         kayitta = true
         kayitBasladi = Date()
-        kaydedici.kaydiBaslat(sinirAsildi: { [weak self] in
+        kaydedici.kaydiBaslat(onKayitAl: !KullaniciAyarlari.kayittaSesiKis, sinirAsildi: { [weak self] in
             Task { @MainActor in self?.kaydiBitir() }
         })
         ikonYaz(Ikon.kayit)

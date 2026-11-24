@@ -26,7 +26,11 @@ public final class Kaydedici {
     private var kayitta = false
     private var parcalar: [[Float]] = []
     private var preRoll: [[Float]] = []
-    private var preRollEnFazla: Int
+    private var preRollOrnek = 0
+    /// Pre-roll örnekle sayılır, blokla değil: tap istenen 30 ms yerine ~100 ms'lik
+    /// bloklar verebiliyor ve blok sayısıyla tutulan pre-roll 0,5 yerine ~1,6 sn'ye
+    /// çıkıyordu (arkadaki videonun cümleleri kayda giriyordu).
+    private static let preRollEnFazlaOrnek = Int(Ayarlar.preRollSaniye * Ayarlar.ornekleme)
     private var kayitliOrnek = 0
     private var sinirGeriCagrisi: (() -> Void)?
     /// Kayıt sürerken ses yapılandırması değişirse çağrılır. Kayıt o noktada
@@ -39,9 +43,6 @@ public final class Kaydedici {
     private var akisAcik = false
 
     public init() {
-        let blokSaniye = Double(Self.blokOrnek) / Ayarlar.ornekleme
-        preRollEnFazla = max(1, Int(Ayarlar.preRollSaniye / blokSaniye))
-
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(yapilandirmaDegisti),
@@ -160,7 +161,12 @@ public final class Kaydedici {
             }
         } else {
             preRoll.append(ornekler)
-            if preRoll.count > preRollEnFazla { preRoll.removeFirst() }
+            preRollOrnek += ornekler.count
+            // Baştaki blok atılınca bile sınır doluyorsa at; kesin kesim kaydiBaslat'ta.
+            while let ilk = preRoll.first, preRollOrnek - ilk.count >= Self.preRollEnFazlaOrnek {
+                preRoll.removeFirst()
+                preRollOrnek -= ilk.count
+            }
         }
     }
 
@@ -231,15 +237,23 @@ public final class Kaydedici {
 
     // MARK: Kayıt
 
-    /// Kaydı başlat. `sinirAsildi` üst süre sınırı aşılınca çağrılır.
-    public func kaydiBaslat(sinirAsildi: (() -> Void)? = nil) {
+    /// Kaydı başlat. `onKayitAl` false ise tuştan önceki ses kayda girmez (kayıtta ses
+    /// kısılıyorsa o an hoparlörden çalan ses girmesin diye). `sinirAsildi` üst süre
+    /// sınırı aşılınca çağrılır.
+    public func kaydiBaslat(onKayitAl: Bool = true, sinirAsildi: (() -> Void)? = nil) {
         kilit.lock()
         defer { kilit.unlock() }
         guard !kayitta else { return }
-        parcalar = preRoll               // pre-roll ilk parça olarak girer
-        kayitliOrnek = parcalar.reduce(0) { $0 + $1.count }
+        let onKayit = onKayitAl ? Self.sonOrnekler(preRoll, enFazla: Self.preRollEnFazlaOrnek) : []
+        parcalar = onKayit.isEmpty ? [] : [onKayit]   // pre-roll ilk parça olarak girer
+        kayitliOrnek = onKayit.count
         kayitta = true
         sinirGeriCagrisi = sinirAsildi
+    }
+
+    /// Parçaların birleşiminden en son `enFazla` örneği döndürür.
+    static func sonOrnekler(_ parcalar: [[Float]], enFazla: Int) -> [Float] {
+        Array(parcalar.joined().suffix(max(0, enFazla)))
     }
 
     /// Kaydı bitir ve biriken sesi tek dizi olarak döndür.

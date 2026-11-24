@@ -270,3 +270,23 @@ struct EnjeksiyonBoslukTests {
         #expect(Enjektor.sonaBoslukEkle("merhaba ") == "merhaba ")
     }
 }
+
+@Suite("Pre-roll kesimi")
+struct PreRollTests {
+
+    @Test("Büyük bloklarda bile en son N örnek alınır")
+    func sonOrneklerBuyukBlok() {
+        let bloklar: [[Float]] = [[1, 1, 1], [2, 2, 2], [3, 3, 3]]
+        #expect(Kaydedici.sonOrnekler(bloklar, enFazla: 4) == [2, 3, 3, 3])
+    }
+
+    @Test("Toplam sınırdan azsa hepsi alınır")
+    func sonOrneklerAz() {
+        #expect(Kaydedici.sonOrnekler([[1, 2]], enFazla: 10) == [1, 2])
+    }
+
+    @Test("Sınır sıfırsa hiç örnek alınmaz")
+    func sonOrneklerSifir() {
+        #expect(Kaydedici.sonOrnekler([[1, 2]], enFazla: 0).isEmpty)
+    }
+}
