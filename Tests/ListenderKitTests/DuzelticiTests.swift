@@ -23,10 +23,47 @@ struct DuzelticiTests {
         #expect(Duzeltici.birlestir([["Kolyeyi salı"], ["çarşamba"]]) == "Kolyeyi çarşamba")
     }
 
-    @Test("Eşleşmeyen iki kelime son iki kelimenin yerine geçer")
+    @Test("Eşleşmeyen iki kelime de yalnız son kelimenin yerine geçer")
     func ikiKelimeSonuDegistirir() {
         #expect(Duzeltici.birlestir([["Paketi yarın sabah"], ["öğleden sonra"]])
-                == "Paketi öğleden sonra")
+                == "Paketi yarın öğleden sonra")
+    }
+
+    @Test("Yerine geçen parça eskisinden kısa olabilir")
+    func kisaYerineGecer() {
+        #expect(Duzeltici.birlestir([["Kolyeyi salı günü kargoya ver"], ["kolyeyi yarın kargoya ver"]])
+                == "Kolyeyi yarın kargoya ver")
+    }
+
+    @Test("Yerine geçen parça eskisinden uzun olabilir")
+    func uzunYerineGecer() {
+        #expect(Duzeltici.birlestir([["Kolyeyi salı kargoya ver"],
+                                     ["kolyeyi yarın sabah erkenden kargoya ver"]])
+                == "Kolyeyi yarın sabah erkenden kargoya ver")
+    }
+
+    @Test("Devamda tesadüfen tekrar eden kısa kelime çapa sayılmaz")
+    func tesadufiKisaKelime() {
+        #expect(Duzeltici.birlestir([["Çok güzel bir kolye yaptık ve müşteriye gönderdik"],
+                                     ["yolladık ve sonra bir fotoğraf çektik"]])
+                == "Çok güzel bir kolye yaptık ve müşteriye yolladık ve sonra bir fotoğraf çektik")
+    }
+
+    @Test("Aynı kelime iki kez geçiyorsa düzeltmeye uyan yer seçilir")
+    func tekrarEdenKelime() {
+        #expect(Duzeltici.birlestir([["Bu kolyeyi bir müşteriye bir hafta içinde gönder"],
+                                     ["bir ay içinde gönder"]])
+                == "Bu kolyeyi bir müşteriye bir ay içinde gönder")
+    }
+
+    @Test("Bir kayıtta üç düzeltme sırayla uygulanır")
+    func ucDuzeltme() {
+        #expect(Duzeltici.birlestir([["Ayşe hanıma kolyeyi salı"],
+                                     ["çarşamba günü kargoya verin, fiyatı beş yüz"],
+                                     ["fiyatı altı yüz lira olacak, kutuyu da mavi"],
+                                     ["kırmızı seçin"]])
+                == "Ayşe hanıma kolyeyi çarşamba günü kargoya verin, fiyatı altı yüz lira olacak, "
+                + "kutuyu da kırmızı seçin")
     }
 
     @Test("Boş düzeltme tek parçalı metnin tamamını siler")
@@ -75,13 +112,20 @@ struct DuzelticiTests {
             + "sonra herkes evine erkenden döndü akşam"
         #expect(Duzeltici.birlestir([[onceki], ["çarşamba gelsin"]])
                 == "Ali salı gelsin dedi ve biz de bunu kabul edip hemen hazırlığa başladık "
-                + "sonra herkes evine erkenden çarşamba gelsin")
+                + "sonra herkes evine erkenden döndü çarşamba gelsin")
     }
 
-    @Test("Eşleşmeyen uzun düzeltme silmeden arkaya eklenir")
-    func uzunEslesmeyenEklenir() {
-        #expect(Duzeltici.birlestir([["Kolyeyi salı"], ["bunu sonra konuşalım tamam mı"]])
-                == "Kolyeyi salı bunu sonra konuşalım tamam mı")
+    @Test("Eşleşmeyen uzun düzeltme son kelimenin yerine geçer, devamı eklenir")
+    func uzunEslesmeyenSonKelimeyiDegistirir() {
+        #expect(Duzeltici.birlestir([["Evet deniyorum şimdi cümlemi"],
+                                     ["kelimemi değiştirebilecek mi acaba bakıyorum"]])
+                == "Evet deniyorum şimdi kelimemi değiştirebilecek mi acaba bakıyorum")
+    }
+
+    @Test("Konuşmadan önce basılan düzeltme tuşu metni değiştirmez")
+    func oncesiBosDuzeltme() {
+        #expect(Duzeltici.birlestir([[], ["kolyeyi yarın kargoya ver lütfen"]])
+                == "Kolyeyi yarın kargoya ver lütfen")
     }
 
     @Test("Düzeltme metnin ilk kelimesine oturursa baş harfi büyür")
@@ -119,6 +163,13 @@ struct BolumlereAyirTests {
     func gecBasis() {
         let kelimeler = [kelime("salı", 0, 0.5), kelime("çarşamba", 0.5, 1.2)]
         #expect(Duzeltici.bolumlereAyir(kelimeler, basislar: [0.8]) == [["salı"], ["çarşamba"]])
+    }
+
+    @Test("Bitişi basışın ötesine taşan yanlış kelime asıl metinde kalır")
+    func tasanBitis() {
+        let kelimeler = [kelime("şimdi", 0.72, 1.18), kelime("cümlemi", 1.18, 1.74),
+                         kelime("kelimemi", 2.24, 2.66)]
+        #expect(Duzeltici.bolumlereAyir(kelimeler, basislar: [1.6]) == [["şimdi cümlemi"], ["kelimemi"]])
     }
 
     @Test("Nefes arası bölümü parçalara ayırır")

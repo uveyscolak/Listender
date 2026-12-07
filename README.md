@@ -69,7 +69,11 @@ düzeltebilirsin. Kayıt sürerken **sol Shift**'e bir kez bas ve yanlış yeri 
 geriden doğru haliyle yeniden söyle: "Kolyeyi salı günü kargoya ver" · Shift ·
 "çarşamba günü kargoya ver" → "Kolyeyi çarşamba günü kargoya ver". Düzeltme,
 önceki metnin son 15 kelimesinde en çok benzediği yere oturur; ondan sonra
-söylediğin her şey arkaya eklenir. Bir kayıtta birkaç kez basabilirsin. Shift'e
+söylediğin her şey arkaya eklenir. Yerine geçen parça eskisinden kısa ya da uzun
+olabilir. Tekrar ettiğin hiçbir kelime yoksa düzeltme yalnız son söylediğin
+kelimenin yerine geçer: "Kolyeyi salı" · Shift · "çarşamba günü kargoya ver" →
+"Kolyeyi çarşamba günü kargoya ver". Yanlış kelime sonda değilse ondan önceki
+bir kelimeden başlayarak yeniden söyle. Bir kayıtta birkaç kez basabilirsin. Shift'e
 basıp hiçbir şey söylemezsen son nefes arasından beri söylenen parça silinir.
 Kayıt tuşu Shift seçiliyse düzeltme tuşu kapalıdır.
 

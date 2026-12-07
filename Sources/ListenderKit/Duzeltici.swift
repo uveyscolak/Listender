@@ -7,17 +7,34 @@ import Foundation
 /// biri bir düzeltme ve devamıdır. Her bölüm de nefes aralarından parçalara
 /// bölünmüş gelir; boş düzeltme son parçayı silmek için bu sınırı kullanır.
 ///
-/// Kural: düzeltmenin başı, önceki metnin son `aramaPenceresi` kelimesi içinde
-/// en çok benzediği yere oturtulur; oradan sonrası silinir, yerine düzeltme ve
-/// devamı konur. Bölümler sırayla işlenir: önce asıl metin + düzeltme 1, sonra
-/// o sonuç + düzeltme 2.
+/// Kural: düzeltme, önceki metnin son `aramaPenceresi` kelimesi içinde en iyi
+/// hizalandığı yere oturtulur; oradan sonrası silinir, yerine düzeltme ve
+/// devamı konur. Hizalama kelime atlamaya ve eklemeye izin verir, böylece
+/// yerine geçen parça eskisinden kısa ya da uzun olabilir. Hiçbir yere
+/// oturmayan düzeltme yalnız son söylenen kelimenin yerine geçer. Bölümler
+/// sırayla işlenir: önce asıl metin + düzeltme 1, sonra o sonuç + düzeltme 2.
 public enum Duzeltici {
 
     /// Hizalamada geriye bakılan kelime sayısı.
     static let aramaPenceresi = 15
-    /// Eşleşme bulunamayınca "son aynı sayıda kelimeyi değiştir" kuralının
-    /// uygulandığı en uzun düzeltme.
-    static let kisaDuzeltmeKelime = 2
+    /// Hiçbir yere oturmayan düzeltmenin yerine geçtiği kelime sayısı: yalnız
+    /// son söylenen kelime.
+    static let eslesmeyenSilinen = 1
+    /// Hizalamada eski kelimenin yerine yeni kelime gelmesinin bedeli.
+    static let degistirmeBedeli = 0.3
+    /// Eski kelimenin karşılıksız silinmesinin bedeli.
+    static let silmeBedeli = 0.4
+    /// Düzeltmedeki kelimenin eskide karşılığı olmadan araya girmesinin bedeli.
+    static let eklemeBedeli = 0.4
+    /// Hizalamanın kabul edilmesi için gereken en düşük puan; "ve", "bir" gibi
+    /// kısa kelimelerin tesadüfen tutması bu eşiği geçemez.
+    static let kabulEsigi = 0.25
+    /// Eşleşen kelimenin tam puan alması için gereken harf sayısı; kısa kelime
+    /// orantılı az puan alır, çünkü tesadüfen tekrar etmesi kolaydır.
+    static let tamPuanHarf = 4
+    /// Düzeltmenin, silinecek parçadan en çok kaç kelime uzun kısmına bakılır;
+    /// gerisi devam sayılır ve hizalamaya girmez.
+    static let devamPayi = 3
     /// İki kelimenin aynı kökten sayılması için ortak önekin en kısa boyu.
     static let enKisaKok = 3
     /// Ortak önekin kısa kelimeye oranı bu değeri geçerse kök eşleşmiş sayılır.
@@ -33,8 +50,9 @@ public enum Duzeltici {
     /// Zaman damgalı kelimeleri düzeltme tuşu basışlarından bölümlere, her bölümü
     /// de nefes aralarından parçalara ayırır; sonuç `birlestir`'in girdisidir.
     ///
-    /// Bitişi basış anından sonra olan kelime sonraki bölüme girer; böylece
-    /// basışa denk gelen (biraz geç basılmışken söylenen) kelime düzeltmeye sayılır.
+    /// Kelime, ortası basış anından sonraysa sonraki bölüme girer. Böylece biraz
+    /// geç basılmışken söylenmeye başlanan kelime düzeltmeye sayılır; bitişi
+    /// basışın az ötesine taşmış görünen yanlış kelime ise önceki bölümde kalır.
     ///
     /// - Parameters:
     ///   - kelimeler: Kaydın başından saniye cinsinden zamanlanmış kelimeler, sırayla.
@@ -46,7 +64,8 @@ public enum Duzeltici {
         var oncekiBitis = 0.0
 
         for kelime in kelimeler {
-            let bolum = basislar.filter { $0 < kelime.bitis }.count
+            let orta = (kelime.baslangic + kelime.bitis) / 2
+            let bolum = basislar.filter { $0 <= orta }.count
             let nefesArasi = kelime.baslangic - oncekiBitis >= nefesAraligiSaniye
             if bolum != oncekiBolum || nefesArasi || bolumler[bolum].isEmpty {
                 bolumler[bolum].append(kelime.metin)
@@ -89,9 +108,7 @@ public enum Duzeltici {
 
         let oncekiKelimeler = Array(onceki.joined())
         let duzeltmeKelimeleri = Array(duzeltme.joined())
-        guard let kesim = kesimNoktasi(oncekiKelimeler, duzeltmeKelimeleri) else {
-            return onceki + duzeltme
-        }
+        let kesim = kesimNoktasi(oncekiKelimeler, duzeltmeKelimeleri)
 
         var kalan: [[String]] = []
         var sayilan = 0
@@ -109,30 +126,51 @@ public enum Duzeltici {
         return kalan + yeniDuzeltme
     }
 
-    /// Önceki metnin hangi kelimesinden itibaren silineceği. Eşleşme yoksa kısa
-    /// düzeltme son aynı sayıda kelimeyi değiştirir; uzun düzeltmede `nil` döner
-    /// ve düzeltme silmeden arkaya eklenir.
-    static func kesimNoktasi(_ onceki: [String], _ duzeltme: [String]) -> Int? {
+    /// Önceki metnin hangi kelimesinden itibaren silineceği. Tuşa basıldıysa bir
+    /// şey değişecektir: düzeltme hiçbir yere oturmuyorsa son kelimenin yerine geçer.
+    static func kesimNoktasi(_ onceki: [String], _ duzeltme: [String]) -> Int {
         let oncekiSade = onceki.map(sadeHal)
         let duzeltmeSade = duzeltme.map(sadeHal)
 
-        var enIyiPuan = 0.0
+        var enIyiPuan = kabulEsigi
         var enIyiYer: Int?
         for yer in max(0, onceki.count - aramaPenceresi)..<onceki.count {
-            var puan = 0.0
-            for sira in 0..<min(onceki.count - yer, duzeltme.count) {
-                puan += benzerlik(oncekiSade[yer + sira], duzeltmeSade[sira])
-            }
-            // Eşit puanda sona yakın yer seçilir: düzeltme basışa yakın hatayı hedefler.
-            if puan > 0, puan >= enIyiPuan {
+            let puan = hizalamaPuani(Array(oncekiSade[yer...]), duzeltmeSade)
+            // Eşit puanda sona yakın yer seçilir: daha az kelime silinir.
+            if puan >= enIyiPuan {
                 enIyiPuan = puan
                 enIyiYer = yer
             }
         }
 
-        if let enIyiYer { return enIyiYer }
-        if duzeltme.count <= kisaDuzeltmeKelime { return max(0, onceki.count - duzeltme.count) }
-        return nil
+        return enIyiYer ?? max(0, onceki.count - eslesmeyenSilinen)
+    }
+
+    /// Silinecek parça ile düzeltmenin başı ne kadar örtüşüyor.
+    ///
+    /// Silinecek parçanın her kelimesi ya düzeltmede karşılığını bulur (puan),
+    /// ya yerine başka kelime gelir, ya da karşılıksız silinir (bedel).
+    /// Düzeltmenin sonunda artan kelimeler devamdır ve bedelsizdir.
+    static func hizalamaPuani(_ silinecek: [String], _ duzeltme: [String]) -> Double {
+        let bas = Array(duzeltme.prefix(silinecek.count + devamPayi))
+        var onceki = bas.indices.reduce(into: [0.0]) { satir, _ in satir.append(satir.last! - eklemeBedeli) }
+
+        for eski in silinecek {
+            var simdiki = [onceki[0] - silmeBedeli]
+            for (sutun, yeni) in bas.enumerated() {
+                let yakinlik = benzerlik(eski, yeni)
+                let capraz = onceki[sutun] + (yakinlik > 0 ? yakinlik * agirlik(eski) : -degistirmeBedeli)
+                simdiki.append(max(capraz, onceki[sutun + 1] - silmeBedeli, simdiki[sutun] - eklemeBedeli))
+            }
+            onceki = simdiki
+        }
+
+        return onceki.max() ?? 0
+    }
+
+    /// Eşleşen kelimenin puan ağırlığı: uzun kelime 1, kısa kelime orantılı az.
+    static func agirlik(_ kelime: String) -> Double {
+        min(1, Double(max(kelime.count, 2)) / Double(tamPuanHarf))
     }
 
     /// İki kelimenin benzerliği, 0 ile 1 arası: aynı kelime 1, aynı kök
@@ -172,8 +210,8 @@ public enum Duzeltici {
     }
 
     /// Düzeltmenin ilk kelimesinin baş harfini yerine geçtiği kelimeye uydurur:
-    /// cümle ortasına giren "Çarşamba" "çarşamba" olur. Yerine geçtiği kelime
-    /// yoksa (düzeltme arkaya eklendi) yalnız metnin başındaysa büyütür.
+    /// cümle ortasına giren "Çarşamba" "çarşamba" olur. Metnin başına oturan
+    /// kelime büyür; yerine geçtiği kelimede harf yoksa kelimeye dokunulmaz.
     static func harfBoyunuUydur(_ kelime: String, ornek: String?, cumleBasi: Bool) -> String {
         guard let ilkHarf = kelime.first else { return kelime }
 
