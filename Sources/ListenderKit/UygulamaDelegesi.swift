@@ -47,6 +47,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
     private var kayitBasladi = Date()
     /// Bu kayıtta düzeltme tuşuna basılan anlar, kaydın başından saniye.
     private var duzeltmeAnlari: [Double] = []
+    /// Kayıt sürerken sesi 30 sn'lik pencerelerle arka planda çözer; her kayıtta yeniden kurulur.
+    private var pencereli: PencereliCozucu?
     private var girisIzlemeVar = false
     private var erisilebilirlikVar = false
 
@@ -387,16 +389,20 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         kayitta = true
         kayitBasladi = Date()
         duzeltmeAnlari = []
+        let cozucu = PencereliCozucu(coz: .cozumleyiciyle(cozumleyici))
+        pencereli = cozucu
         kaydedici.kaydiBaslat(onKayitAl: !KullaniciAyarlari.kayittaSesiKis, sinirAsildi: { [weak self] in
             Task { @MainActor in self?.kaydiBitir() }
-        })
+        }, ornekGeldi: { cozucu.ornekEkle($0) })
         ikonYaz(Ikon.kayit)
         durumYaz("Kayıt… (bırakınca yazılır)")
     }
 
     private func duzeltmeIsaretle() {
         guard kayitta else { return }
-        duzeltmeAnlari.append(kaydedici.kayitKonumu())
+        let an = kaydedici.kayitKonumu()
+        duzeltmeAnlari.append(an)
+        pencereli?.basisEkle(an)
     }
 
     /// Akış canlıysa true. Ölüyse motoru yeniden kurmayı dener; kurulamazsa
@@ -428,17 +434,19 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         guard kayitta else { return }
         kayitta = false
         _ = kaydedici.kaydiBitir()   // biriken yarım ses atılır
+        pencereli = nil
         mikrofonHazir = false
         basarisizBitir("Ses aygıtı kayıt sırasında değişti — tekrar deneyin",
                        dal: "kayıt sırasında aygıt değişti")
     }
 
     private func kaydiBitir() {
-        guard kayitta else { return }
+        guard kayitta, let cozucu = pencereli else { return }
         let birakildi = Date()
         kayitta = false
         let ses = kaydedici.kaydiBitir()
         let sure = Date().timeIntervalSince(kayitBasladi)
+        pencereli = nil
         ikonYaz(Ikon.isleniyor)
 
         // Halüsinasyon filtresi: çok kısa basmalarda hiçbir şey yapma.
@@ -448,10 +456,12 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             return
         }
         let anlar = duzeltmeAnlari
-        Task { await isle(ses, sure: sure, duzeltmeAnlari: anlar, birakildi: birakildi) }
+        Task { await isle(ses, cozucu: cozucu, sure: sure, duzeltmeAnlari: anlar, birakildi: birakildi) }
     }
 
-    private func isle(_ ses: [Float], sure: TimeInterval, duzeltmeAnlari: [Double], birakildi: Date) async {
+    private func isle(
+        _ ses: [Float], cozucu: PencereliCozucu, sure: TimeInterval, duzeltmeAnlari: [Double], birakildi: Date
+    ) async {
         let rms = rmsHesapla(ses)
         Gunluk.yaz(String(format: "kayıt %.1f sn (tuş %.1f sn), %d örnek, RMS=%.4f",
                           Double(ses.count) / Ayarlar.ornekleme, sure, ses.count, rms))
@@ -477,30 +487,26 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             var sureler = AsamaSureleri()
             durumYaz("Yazıya çevriliyor…")
             var asamaBasi = Date()
-            let sonuc = try await cozumleyici.cozumleAyrintili(ses, kelimeZamanlari: !duzeltmeAnlari.isEmpty)
+            // Düzeltme tuşuna basıldıysa metin pencere çözücüde zaman ekseninde düzeltilmiş gelir;
+            // düzeltme süresi çözme süresinin içindedir.
+            let sonuc = try await cozucu.bitir(tumSes: ses)
             sureler.cozme = Date().timeIntervalSince(asamaBasi)
-            var ham = sonuc.metin
+            sureler.pencereSayisi = sonuc.pencereSayisi
+            let ham = sonuc.metin
             Gunluk.metin("ham transkript", ham)
+            if !duzeltmeAnlari.isEmpty { Gunluk.yaz("düzeltme tuşu: \(duzeltmeAnlari.count) basış") }
 
             guard !ham.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                // Konuşma seviyesinde ses verilmesine rağmen boş dönüş: sebebi
-                // bir dahaki sefere tek bakışta görebilmek için segment
-                // ölçümlerini ve ham sesi sakla.
-                if rms >= Ayarlar.sessizlikRMS { bosDonusuTesshisEt(ses, sonuc: sonuc) }
-                basarisizBitir("Boş — bir şey duyulmadı", dal: "boş transkript")
-                return
-            }
-
-            if !duzeltmeAnlari.isEmpty {
-                asamaBasi = Date()
-                ham = Duzeltici.birlestir(Duzeltici.bolumlereAyir(sonuc.kelimeler, basislar: duzeltmeAnlari))
-                sureler.duzeltme = Date().timeIntervalSince(asamaBasi)
-                Gunluk.yaz("düzeltme tuşu: \(duzeltmeAnlari.count) basış")
-                Gunluk.metin("düzeltilmiş transkript", ham)
-                guard !ham.isEmpty else {
+                if !duzeltmeAnlari.isEmpty {
                     bitir("Düzeltmeyle silindi")
                     return
                 }
+                // Konuşma seviyesinde ses verilmesine rağmen boş dönüş: sebebi bir dahaki sefere
+                // tek bakışta görebilmek için kayıt teşhis için bir kez daha çözülür, segment
+                // ölçümleri ve ham ses saklanır.
+                if let teshis = try? await cozumleyici.cozumleAyrintili(ses) { bosDonusuTesshisEt(ses, sonuc: teshis) }
+                basarisizBitir("Boş — bir şey duyulmadı", dal: "boş transkript")
+                return
             }
 
             durumYaz("Temizleniyor…")

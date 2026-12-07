@@ -118,6 +118,16 @@ pre-roll halka tamponu) → WhisperKit large-v3-turbo (dil `tr` sabit, model
 açılışta bir kez yüklenip sıcak tutulur) → regex temizliği →
 `NSPasteboard` ve Cmd-V enjeksiyonu (eski pano geri yüklenir).
 
+Uzun kayıt, kayıt sürerken çözülmeye başlar. Whisper sesi 30 saniyelik pencerelerle
+çözer; kayıtta bir pencere ve 1,5 saniye fazlası birikince o pencere arka planda
+çözülür, sonraki pencere Whisper'ın seçtiği atlama noktasından başlar. Tuş
+bırakılınca yalnız son, yarım pencere çözülür; bekleme kayıt uzadıkça artmaz. Kısa
+kayıt tek pencere olarak aynı yoldan geçer. Her pencere kendi sesinin tepesine göre
+yükseltilir; böylece bir pencerenin metni sonradan gelen sese bağlı olmaz ve kayıt
+sürerken çözmek ile kayıt bitince çözmek aynı metni verir. Ekrana yine yalnız tuş
+bırakılınca yazılır. Düzeltme tuşu basışı düşen pencere kelime zaman damgalarıyla
+çözülür. Log her kayıtta pencere sayısını ve aşama sürelerini milisaniyeyle yazar.
+
 Ses normalde hiçbir aşamada diske yazılmaz. Tek istisna teşhis: konuşma duyulmasına rağmen transkript boş dönerse o kayıt `~/Library/Logs/Listender/bos-kayitlar/` altına wav olarak saklanır (en fazla 20 dosya, eskisi silinir) — sebebi sonradan incelenebilsin diye; klasörü silmek serbesttir.
 
 ## Sorun giderme

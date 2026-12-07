@@ -2,6 +2,8 @@ import Foundation
 
 /// Kayıt tuşu bırakıldıktan sonra metin yazılana kadar geçen aşamaların süreleri (saniye).
 public struct AsamaSureleri: Sendable {
+    /// Kayıt sürerken çözülen 30 sn'lik pencere sayısı.
+    public var pencereSayisi = 0
     public var cozme: TimeInterval = 0
     public var duzeltme: TimeInterval = 0
     public var temizlik: TimeInterval = 0
@@ -13,7 +15,7 @@ public struct AsamaSureleri: Sendable {
 
     /// Log satırı: her süre milisaniyeye yuvarlanır.
     public var logSatiri: String {
-        "aşama süreleri: çözme \(milisaniye(cozme)) ms, düzeltme \(milisaniye(duzeltme)) ms, "
+        "aşama süreleri: pencere \(pencereSayisi), çözme \(milisaniye(cozme)) ms, düzeltme \(milisaniye(duzeltme)) ms, "
             + "temizlik \(milisaniye(temizlik)) ms, yapıştırma \(milisaniye(yapistirma)) ms, "
             + "toplam \(milisaniye(toplam)) ms"
     }

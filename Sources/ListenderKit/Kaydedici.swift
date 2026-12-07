@@ -30,6 +30,8 @@ public final class Kaydedici {
     private static let preRollEnFazlaOrnek = Int(Ayarlar.preRollSaniye * Ayarlar.ornekleme)
     private var kayitliOrnek = 0
     private var sinirGeriCagrisi: (() -> Void)?
+    /// Kayda giren her örnek bloğu, sırayla ve kaydın ilk örneğinden başlayarak buna verilir.
+    private var ornekGeriCagrisi: (([Float]) -> Void)?
     /// Kayıt sürerken ses yapılandırması değişirse çağrılır. Kayıt o noktada
     /// bozulmuştur: aygıt değişti, biriken tampon yarım kaldı, sonrası sıfır
     /// dolu gelir. Sessizce devam etmek yerine kullanıcıya söylenmeli.
@@ -155,6 +157,7 @@ public final class Kaydedici {
         if kayitta {
             parcalar.append(ornekler)
             kayitliOrnek += ornekler.count
+            ornekGeriCagrisi?(ornekler)
             if Double(kayitliOrnek) >= Ayarlar.enUzunKayitSaniye * Ayarlar.ornekleme,
                let geriCagri = sinirGeriCagrisi {
                 sinirGeriCagrisi = nil
@@ -240,8 +243,11 @@ public final class Kaydedici {
 
     /// Kaydı başlat. `onKayitAl` false ise tuştan önceki ses kayda girmez (kayıtta ses
     /// kısılıyorsa o an hoparlörden çalan ses girmesin diye). `sinirAsildi` üst süre
-    /// sınırı aşılınca çağrılır.
-    public func kaydiBaslat(onKayitAl: Bool = true, sinirAsildi: (() -> Void)? = nil) {
+    /// sınırı aşılınca çağrılır. `ornekGeldi` kayda giren her bloğu (önce pre-roll) sırayla alır;
+    /// kayıt sürerken arka planda çözmek içindir ve kilit altında çağrılır, kısa sürmelidir.
+    public func kaydiBaslat(
+        onKayitAl: Bool = true, sinirAsildi: (() -> Void)? = nil, ornekGeldi: (([Float]) -> Void)? = nil
+    ) {
         kilit.lock()
         defer { kilit.unlock() }
         guard !kayitta else { return }
@@ -250,6 +256,8 @@ public final class Kaydedici {
         kayitliOrnek = onKayit.count
         kayitta = true
         sinirGeriCagrisi = sinirAsildi
+        ornekGeriCagrisi = ornekGeldi
+        if !onKayit.isEmpty { ornekGeldi?(onKayit) }
     }
 
     /// Kaydın şu ana kadarki uzunluğu, saniye; kaydedilen dizinin başından
@@ -273,6 +281,7 @@ public final class Kaydedici {
         defer { kilit.unlock() }
         kayitta = false
         sinirGeriCagrisi = nil
+        ornekGeriCagrisi = nil
         let toplanan = parcalar
         parcalar = []
         kayitliOrnek = 0
