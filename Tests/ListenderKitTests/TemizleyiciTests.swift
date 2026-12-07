@@ -153,19 +153,3 @@ struct BosGirdiTests {
         #expect(Temizleyici.regexTemizle("   \n  ") == "")
     }
 }
-
-@Suite("Ollama yardımcıları")
-struct OllamaTests {
-
-    @Test("qwen3 düşünme blokları atılır")
-    func dusunmeAyiklanir() {
-        #expect(Ollama.dusunmeyiAyikla("<think>uzun uzun düşünüyorum</think>Bugün toplantı var.")
-                == "Bugün toplantı var.")
-        #expect(Ollama.dusunmeyiAyikla("<think>a\nb\nc</think>  Sonuç.") == "Sonuç.")
-    }
-
-    @Test("Düşünme bloğu yoksa metin aynen kalır")
-    func blokYoksaAyni() {
-        #expect(Ollama.dusunmeyiAyikla("Bugün toplantı var.") == "Bugün toplantı var.")
-    }
-}

@@ -168,12 +168,6 @@ struct AyarTests {
         #expect(Ayarlar.preRollSaniye <= Ayarlar.enKisaKayitSaniye)
     }
 
-    @Test("LLM varsayılan kapalı")
-    func llmKapali() {
-        // qwen3:4b-instruct hâlâ kişi kayması yapabiliyor ("verdim" -> "verildi"),
-        // o yüzden bilinçli olarak kapalı geliyor (bkz. brain/Kararlar 2026-07-03).
-        #expect(Ayarlar.llmVarsayilanAcik == false)
-    }
 }
 
 @Suite("Boş kayıt teşhis dosyası")

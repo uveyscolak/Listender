@@ -32,7 +32,6 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
     private var modelOgesi: NSMenuItem!
     private var kayitTusuOgesi: NSMenuItem!
     private var kayitTusuAltMenu: NSMenu!
-    private var llmOgesi: NSMenuItem!
     private var girisIzlemeOgesi: NSMenuItem!
     private var erisilebilirlikOgesi: NSMenuItem!
     private var mikrofonIzniOgesi: NSMenuItem!
@@ -46,7 +45,6 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
     private var mikrofonHazir = false
     private var kayitta = false
     private var kayitBasladi = Date()
-    private var llmKullan = Ayarlar.llmVarsayilanAcik
     private var girisIzlemeVar = false
     private var erisilebilirlikVar = false
 
@@ -123,9 +121,6 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         // Model yükleme ağır: arayüzü bloklamasın.
         Task { await modeliYukle() }
 
-        // Ollama kuruluysa servisi kaldır (kurulu değilse sessizce geçer).
-        Task { await Ollama.kuruluysaBaslat(); await llmMenusunuTazele() }
-
         // Mikrofonu periyodik yokla: takılınca kendiliğinden hazır olsun,
         // çekilince bas-konuş devre dışı kalsın.
         mikrofonSayaci = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -187,18 +182,6 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         menu.addItem(kayitTusuAciklama)
         menu.addItem(.separator())
 
-        llmOgesi = NSMenuItem(
-            title: "Ollama ile metin düzeltme — kapalı",
-            action: #selector(llmDegistir), keyEquivalent: "")
-        llmOgesi.target = self
-        menu.addItem(llmOgesi)
-
-        let llmAciklama = NSMenuItem(
-            title: "Noktalama ve akıcılığı düzeltir; Ollama ayrı kurulur",
-            action: nil, keyEquivalent: "")
-        llmAciklama.isEnabled = false
-        menu.addItem(llmAciklama)
-        menu.addItem(.separator())
         for oge in ekMenuOgeleri { menu.addItem(oge) }
 
         let izinlerMenu = NSMenu()
@@ -495,7 +478,7 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             }
 
             durumYaz("Temizleniyor…")
-            let metin = await Temizleyici.temizle(ham, llmKullan: llmKullan, ses: baglam)
+            let metin = Temizleyici.regexTemizle(ham, ses: baglam)
             Gunluk.metin("temiz metin", metin)
             guard !metin.isEmpty else {
                 basarisizBitir("Temizlik sonrası boş", dal: "temizlik sonrası boş")
@@ -546,80 +529,6 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
 
     private func onizleme(_ metin: String) -> String {
         metin.count <= 40 ? metin : String(metin.prefix(37)) + "…"
-    }
-
-    // MARK: LLM menüsü
-
-    @objc private func llmDegistir() {
-        if llmKullan {
-            llmKullan = false                 // kapatma her zaman serbest
-            Task { await llmMenusunuTazele() }
-            return
-        }
-        Task { await llmAcmayiDene() }
-    }
-
-    private func llmAcmayiDene() async {
-        if await Ollama.kullanilabilir() {
-            llmKullan = true
-            await llmMenusunuTazele()
-            return
-        }
-
-        guard Ollama.binaryYolu() != nil else {
-            let uyari = NSAlert()
-            uyari.messageText = "Ollama kurulu değil"
-            uyari.informativeText = """
-                LLM temizliği için Ollama gerekir (ücretsiz, yerel çalışır).
-                İndirme sayfasını açayım mı? Kurduktan sonra bu menüden tekrar açabilirsin.
-
-                Dikte, LLM olmadan da tam çalışır.
-                """
-            uyari.addButton(withTitle: "İndirme sayfasını aç")
-            uyari.addButton(withTitle: "Vazgeç")
-            if uyari.runModal() == .alertFirstButtonReturn {
-                NSWorkspace.shared.open(Ayarlar.ollamaIndirmeURL)
-            }
-            return
-        }
-
-        let uyari = NSAlert()
-        uyari.messageText = "LLM modeli eksik"
-        uyari.informativeText = """
-            Ollama kurulu ama \(Ayarlar.ollamaModel) modeli yok.
-            Şimdi indireyim mi? (~2,5 GB, bir kez — arka planda iner, bitince \
-            LLM temizliği kendiliğinden açılır.)
-            """
-        uyari.addButton(withTitle: "İndir")
-        uyari.addButton(withTitle: "Vazgeç")
-        guard uyari.runModal() == .alertFirstButtonReturn else { return }
-
-        durumYaz("LLM modeli indiriliyor…")
-        await Ollama.kuruluysaBaslat()
-        let oldu = await Ollama.modeliIndir { mesaj in
-            Task { @MainActor in self.durumYaz(mesaj) }
-        }
-        if oldu, await Ollama.kullanilabilir() {
-            llmKullan = true
-            durumYaz("LLM modeli hazır — temizlik açıldı")
-        } else {
-            durumYaz("LLM modeli indirilemedi — internet var mı?")
-        }
-        await llmMenusunuTazele()
-    }
-
-    private func llmMenusunuTazele() async {
-        let erisilebilir = await Ollama.kullanilabilir()
-        if llmKullan && erisilebilir {
-            llmOgesi.state = .on
-            llmOgesi.title = "Ollama ile metin düzeltme — açık"
-        } else if llmKullan {
-            llmOgesi.state = .off
-            llmOgesi.title = "Ollama ile metin düzeltme — Ollama erişilemez"
-        } else {
-            llmOgesi.state = .off
-            llmOgesi.title = "Ollama ile metin düzeltme — kapalı"
-        }
     }
 
     // MARK: İzinler
@@ -707,8 +616,6 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             \(KullaniciAyarlari.kayitTusu.ad) tuşuna basılı tutarken mikrofon kaydeder. Bırakınca ses, bu bilgisayardaki Whisper modeliyle yazıya çevrilir ve imlecin olduğu yere yapıştırılır. Ses ve metin bilgisayardan çıkmaz; internet yalnız modelin ilk indirilmesinde gerekir. Kayıt tuşu menüden değiştirilebilir.
 
             Metin temizliği: "eee, ıı" gibi dolgular her zaman silinir; cümle başındaki "yani, hani, şey, işte" temizlenir; yarım saniyeden kısa basmalar yok sayılır.
-
-            Ollama ile metin düzeltme (isteğe bağlı, varsayılan kapalı): bilgisayarda çalışan küçük bir dil modeli noktalamayı ve akıcılığı düzeltir. Ollama ayrı kurulur; kapalıyken dikte aynen çalışır. Anlamı değiştirebildiği için bilerek açılır.
 
             İzinler: Giriş İzleme (tuşu duymak), Erişilebilirlik (metni yazmak), Mikrofon (sesi almak). Üçü de İzinler menüsünden açılır.
             """

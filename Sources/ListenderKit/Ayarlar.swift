@@ -110,48 +110,6 @@ public enum Ayarlar {
         "…",
     ]
 
-    // MARK: Ollama (opsiyonel LLM temizliği)
-
-    // Model tarihi (bkz. brain/Kararlar 2026-07-03):
-    // - qwen3:4b — thinking kapatılamıyor, 60+ sn, elendi.
-    // - qwen2.5:3b-instruct — hızlı ama anlamı bozuyor (prompt sızıntısı, Çince
-    //   karakter, kişi kayması), elendi.
-    // - qwen3:4b-instruct — en iyisi, ~0,6 sn. Yine de kişi kayması yapabiliyor
-    //   ("verdim" -> "verildi"), o yüzden VARSAYILAN KAPALI.
-    public static let ollamaURL = URL(string: "http://127.0.0.1:11434")!
-    public static let ollamaModel = "qwen3:4b-instruct"
-    /// Finder'dan açılan .app'in PATH'inde /opt/homebrew/bin olmaz.
-    public static let ollamaBinaryYollari = [
-        "/opt/homebrew/bin/ollama",
-        "/usr/local/bin/ollama",
-        "/Applications/Ollama.app/Contents/Resources/ollama",
-    ]
-    public static let ollamaIndirmeURL = URL(string: "https://ollama.com/download")!
-    public static let ollamaBellekteTut = "30m"
-    public static let ollamaTokenSiniri = 256
-    public static let llmVarsayilanAcik = false
-
-    public static let llmSistemPromptu = """
-        Türkçe dikte metnini düzelt: dolgu kelimelerini (eee, ıı, yani, hani, şey, \
-        işte, falan) sil, noktalama ve büyük harfleri düzelt. Kelimeleri, fiil \
-        çekimlerini ve zamanı AYNEN koru; kelime ekleme, çıkarma, eş anlamlısıyla \
-        değiştirme. Yabancı veya bilmediğin kelimeleri (marka, uygulama adı) aynen \
-        bırak. Sadece düzeltilmiş metni yaz.
-        """
-
-    /// Örnekler ayrı user/assistant mesajları olarak gönderilir — talimat içine
-    /// gömülen örnekler küçük modellerde çıktıya sızıyordu (2026-07-03'te test edildi).
-    public static let llmOrnekler: [(girdi: String, cikti: String)] = [
-        ("eee bugün müşteriyle görüştük yani sipariş onaylandı",
-         "Bugün müşteriyle görüştük, sipariş onaylandı."),
-        ("yarın ııı saat üçte şey toplantı var işte",
-         "Yarın saat üçte toplantı var."),
-        ("fiyat listesini ııı dün akşam güncelledim işte",
-         "Fiyat listesini dün akşam güncelledim."),
-        ("bu ürünün fiyatını hani beş yüz lira yapalım mı",
-         "Bu ürünün fiyatını beş yüz lira yapalım mı?"),
-    ]
-
     // MARK: Arayüz
 
     /// Başarısız biten kayıttan sonra ikonun uyarı halinde kalacağı süre.

@@ -73,18 +73,11 @@ fn tuşu listede yok çünkü macOS onu kendi dikte kısayolu için kullanıyor.
 
 ## Metin temizliği
 
-Transkript ham haliyle yazılmaz, iki aşamadan geçer:
-
-1. **Regex** (her zaman): "eee/ıı" gibi dolgular silinir; "yani/hani/şey/işte"
-   yalnızca cümle başında ve ardışık tekrarda temizlenir — cümle ortasında gerçek
-   anlam taşıyabildikleri için korunurlar. Boşluk ve noktalama düzeltilir.
-   Whisper'ın sessizlikte uydurduğu bilinen kalıplar ("Altyazı M.K.", "abone ol")
-   atılır.
-2. **Ollama** (opsiyonel, varsayılan kapalı): menüden açılır, noktalama ve
-   akıcılığı düzeltir. Kurulu değilse uygulama tam çalışır.
-
-LLM varsayılan kapalı, çünkü denenen 4B sınıfı modeller hâlâ kişi kayması
-yapabiliyor ("verdim" yerine "verildi"). Bilinçli olarak açılır.
+Transkript ham haliyle yazılmaz, regex ile temizlenir: "eee/ıı" gibi dolgular silinir; "yani/hani/şey/işte"
+yalnızca cümle başında ve ardışık tekrarda temizlenir — cümle ortasında gerçek
+anlam taşıyabildikleri için korunurlar. Boşluk ve noktalama düzeltilir.
+Whisper'ın sessizlikte uydurduğu bilinen kalıplar ("Altyazı M.K.", "abone ol")
+atılır.
 
 ## Geliştirme
 
@@ -109,8 +102,8 @@ say -v Yelda -o ses.wav --data-format=LEF32@16000 "Bugün müşteriyle görüşt
 
 `AVAudioEngine` (donanım örneklemesinden 16 kHz mono'ya dönüştürülür, ~0,5 sn
 pre-roll halka tamponu) → WhisperKit large-v3-turbo (dil `tr` sabit, model
-açılışta bir kez yüklenip sıcak tutulur) → regex temizliği (artı opsiyonel
-Ollama) → `NSPasteboard` ve Cmd-V enjeksiyonu (eski pano geri yüklenir).
+açılışta bir kez yüklenip sıcak tutulur) → regex temizliği →
+`NSPasteboard` ve Cmd-V enjeksiyonu (eski pano geri yüklenir).
 
 Ses normalde hiçbir aşamada diske yazılmaz. Tek istisna teşhis: konuşma duyulmasına rağmen transkript boş dönerse o kayıt `~/Library/Logs/Listender/bos-kayitlar/` altına wav olarak saklanır (en fazla 20 dosya, eskisi silinir) — sebebi sonradan incelenebilsin diye; klasörü silmek serbesttir.
 
