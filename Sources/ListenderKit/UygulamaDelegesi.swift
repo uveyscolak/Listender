@@ -435,6 +435,7 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
 
     private func kaydiBitir() {
         guard kayitta else { return }
+        let birakildi = Date()
         kayitta = false
         let ses = kaydedici.kaydiBitir()
         let sure = Date().timeIntervalSince(kayitBasladi)
@@ -447,10 +448,10 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             return
         }
         let anlar = duzeltmeAnlari
-        Task { await isle(ses, sure: sure, duzeltmeAnlari: anlar) }
+        Task { await isle(ses, sure: sure, duzeltmeAnlari: anlar, birakildi: birakildi) }
     }
 
-    private func isle(_ ses: [Float], sure: TimeInterval, duzeltmeAnlari: [Double]) async {
+    private func isle(_ ses: [Float], sure: TimeInterval, duzeltmeAnlari: [Double], birakildi: Date) async {
         let rms = rmsHesapla(ses)
         Gunluk.yaz(String(format: "kayıt %.1f sn (tuş %.1f sn), %d örnek, RMS=%.4f",
                           Double(ses.count) / Ayarlar.ornekleme, sure, ses.count, rms))
@@ -473,8 +474,11 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         let baglam = Temizleyici.SesBaglami(rms: rms, sureSaniye: sure)
 
         do {
+            var sureler = AsamaSureleri()
             durumYaz("Yazıya çevriliyor…")
+            var asamaBasi = Date()
             let sonuc = try await cozumleyici.cozumleAyrintili(ses, kelimeZamanlari: !duzeltmeAnlari.isEmpty)
+            sureler.cozme = Date().timeIntervalSince(asamaBasi)
             var ham = sonuc.metin
             Gunluk.metin("ham transkript", ham)
 
@@ -488,7 +492,9 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             }
 
             if !duzeltmeAnlari.isEmpty {
+                asamaBasi = Date()
                 ham = Duzeltici.birlestir(Duzeltici.bolumlereAyir(sonuc.kelimeler, basislar: duzeltmeAnlari))
+                sureler.duzeltme = Date().timeIntervalSince(asamaBasi)
                 Gunluk.yaz("düzeltme tuşu: \(duzeltmeAnlari.count) basış")
                 Gunluk.metin("düzeltilmiş transkript", ham)
                 guard !ham.isEmpty else {
@@ -498,14 +504,24 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             }
 
             durumYaz("Temizleniyor…")
+            asamaBasi = Date()
             let metin = Temizleyici.regexTemizle(ham, ses: baglam)
+            sureler.temizlik = Date().timeIntervalSince(asamaBasi)
             Gunluk.metin("temiz metin", metin)
             guard !metin.isEmpty else {
                 basarisizBitir("Temizlik sonrası boş", dal: "temizlik sonrası boş")
                 return
             }
 
-            switch Enjektor.enjekteEt(metin) {
+            // Yapıştırma süresine Cmd-V'den sonra eski panoyu geri koymadan önceki
+            // bekleme de (panoGeriYuklemeGecikmesi) girer; metin o beklemeden önce görünür.
+            asamaBasi = Date()
+            let enjeksiyon = Enjektor.enjekteEt(metin)
+            sureler.yapistirma = Date().timeIntervalSince(asamaBasi)
+            sureler.toplam = Date().timeIntervalSince(birakildi)
+            Gunluk.yaz(sureler.logSatiri)
+
+            switch enjeksiyon {
             case .yazildi:
                 bitir("Yazıldı: \(onizleme(metin))")
             case .izinYokPanodaBirakildi:
