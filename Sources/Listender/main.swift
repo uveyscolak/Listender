@@ -41,10 +41,12 @@ if CommandLine.arguments.dropFirst().first == "listender-temizlik-smoke" {
 if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
     guard CommandLine.arguments.count > 2 else {
         FileHandle.standardError.write(Data("""
-            kullanım: Listender listender-ses-testi <wav> [--normalizesiz]
+            kullanım: Listender listender-ses-testi <wav> [--normalizesiz] [--basislar <sn,sn,...>]
 
               <wav>            16 kHz mono wav (başka biçimler de okunur, çevrilir)
               --normalizesiz   tepe normalizasyonunu atla
+              --basislar       düzeltme tuşuna basılan anlar (sesin başından saniye);
+                               verilirse metin düzeltme kuralıyla birleştirilir
 
             Boş dönen kayıtlar şurada birikir, doğrudan verilebilir:
               ~/Library/Logs/Listender/bos-kayitlar/
@@ -55,6 +57,16 @@ if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
     let dosya = CommandLine.arguments[2]
     let bayraklar = Set(CommandLine.arguments.dropFirst(3))
     let normalizesiz = bayraklar.contains("--normalizesiz")
+    var basislar: [Double] = []
+    if let sira = CommandLine.arguments.firstIndex(of: "--basislar"),
+       sira + 1 < CommandLine.arguments.count {
+        let degerler = CommandLine.arguments[sira + 1].split(separator: ",").map { Double($0) }
+        guard !degerler.contains(nil) else {
+            FileHandle.standardError.write(Data("--basislar saniye listesi olmalı: 2.9,6.4\n".utf8))
+            exit(2)
+        }
+        basislar = degerler.compactMap { $0 }
+    }
     let bekle = DispatchSemaphore(value: 0)
     Task {
         do {
@@ -81,9 +93,12 @@ if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
             print("model hazır: \(String(format: "%.1f", Date().timeIntervalSince(t0))) sn")
 
             let t1 = Date()
-            let sonuc = try await cozumleyici.cozumleAyrintili(ornekler)
+            let sonuc = try await cozumleyici.cozumleAyrintili(ornekler, kelimeZamanlari: !basislar.isEmpty)
             let gecen = Date().timeIntervalSince(t1)
             print("transkript (\(String(format: "%.2f", gecen)) sn): \(sonuc.metin)")
+            for kelime in sonuc.kelimeler {
+                print(String(format: "  %5.2f-%5.2f %@", kelime.baslangic, kelime.bitis, kelime.metin))
+            }
             print("dil: \(sonuc.dil), segment: \(sonuc.segmentler.count)")
             for (i, seg) in sonuc.segmentler.enumerated() {
                 print(String(
@@ -93,8 +108,14 @@ if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
                     seg.compressionRatio, seg.temperature, seg.karakterSayisi))
             }
 
+            var metin = sonuc.metin
+            if !basislar.isEmpty {
+                metin = Duzeltici.birlestir(Duzeltici.bolumlereAyir(sonuc.kelimeler, basislar: basislar))
+                print("düzeltilmiş: \(metin)")
+            }
+
             let baglam = Temizleyici.SesBaglami(rms: rms, sureSaniye: sure)
-            print("temiz: \(Temizleyici.regexTemizle(sonuc.metin, ses: baglam))")
+            print("temiz: \(Temizleyici.regexTemizle(metin, ses: baglam))")
             if sonuc.metin.isEmpty {
                 print("\nSONUÇ: transkript BOŞ. Segment ölçümleri yukarıda; segment hiç yoksa")
                 print("  çözme döngüsü hiç token toplamadan kapanmış demektir.")
