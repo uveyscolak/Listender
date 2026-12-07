@@ -72,6 +72,19 @@ public enum Ayarlar {
     /// kırpma yapılmaz, kayıt olduğu gibi gider.
     public static let kirpmaEnKisaKalanSaniye: Double = 1.0
 
+    // MARK: Konuşurken çevirme
+
+    /// Kayıt sürerken ses duraklardan parçalara kesilip arka planda çözülür; tuş
+    /// bırakılınca yalnız son parça kalır. Bu kadar süren sessizlik parça sınırıdır.
+    public static let parcaDurakSaniye: Double = 0.35
+    /// Bundan kısa parça kesilmez, sonrakiyle birleşir: kısa parçada whisper'ın
+    /// bağlamı az kalır ve parçanın kendi tepesine yükseltilen gürültü uydurmaya yol açar.
+    public static let parcaEnKisaSaniye: Double = 3
+    /// Bu kadar süre durak gelmezse parça en sessiz yerinden zorla kesilir.
+    public static let parcaEnUzunSaniye: Double = 25
+    /// Pencere RMS'i kaydın en yüksek penceresinin bu katının altındaysa sessiz sayılır (-20 dB).
+    public static let parcaSessizlikOrani: Float = 0.1
+
     // MARK: Whisper
 
     public static let dil = "tr"   // sabit, otomatik algılama yok
