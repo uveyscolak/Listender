@@ -18,13 +18,14 @@ let dagitimDerlemesi = ProcessInfo.processInfo.environment["LISTENDER_DIST"] != 
 let cltTestingLib = "/Library/Developer/CommandLineTools/Library/Developer/usr/lib"
 
 var dependencies: [Package.Dependency] = [
-    .package(url: "https://github.com/argmaxinc/WhisperKit.git", from: "0.9.0")
+    // WhisperKit 1.0.0'da paket argmax-oss-swift adını aldı; WhisperKit ürünü aynı adla duruyor.
+    .package(url: "https://github.com/argmaxinc/argmax-oss-swift.git", from: "1.1.1")
 ]
 
 var targets: [Target] = [
     .target(
         name: "ListenderKit",
-        dependencies: [.product(name: "WhisperKit", package: "WhisperKit")],
+        dependencies: [.product(name: "WhisperKit", package: "argmax-oss-swift")],
         swiftSettings: [.swiftLanguageMode(.v5)]),
     .executableTarget(
         name: "Listender",
