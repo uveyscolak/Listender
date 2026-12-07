@@ -1,42 +1,33 @@
 import Foundation
 import ListenderKit
 
-/// `listender-parcali-olcum` tanı komutu: her sesi hem tek seferlik yoldan hem parçalı yoldan çözer
-/// ve yan yana kelime hatasını, biçim farkını (büyük harf ve noktalama) ve tuş bırakıldıktan
-/// sonraki beklemeyi yazar.
+/// `listender-parcali-olcum` tanı komutu: her sesi pencere pencere çözücüden iki kez geçirir; önce
+/// ses bir kerede verilir, sonra kayıt hızında 0,1 sn'lik bloklarla beslenir. İki metnin birebir aynı
+/// olup olmadığını, kelime hatasını, biçim farkını (büyük harf ve noktalama), bir kerede çözmenin
+/// süresini ve gerçek hızda tuş bırakıldıktan sonraki beklemeyi yan yana yazar.
 ///
 /// Girdi bir klasörse içindeki her wav aynı adlı txt'deki doğru metinle karşılaştırılır; tek wav
-/// verilirse doğru metin aranmaz, iki yolun metni yazılır. `--gercek-zamanli` sesi kayıt hızında
-/// 0,1 sn'lik bloklarla verir; verilmezse ses bir kerede verilir ve bekleme anlamlı değildir.
-/// `--basislar` düzeltme tuşu basış anlarıdır. Tablo stdout'a, metinler stderr'e gider.
-/// Hatada 1, kullanım hatasında 2 döner.
+/// verilirse doğru metin aranmaz. `--basislar` düzeltme tuşu basış anlarıdır (kaydın başından saniye).
+/// Tablo stdout'a, metinler stderr'e gider. Hatada 1, kullanım hatasında 2 döner.
 func parcaliOlcumuKos(_ argumanlar: [String]) -> Int32 {
     guard let girdi = argumanlar.first else {
         FileHandle.standardError.write(Data("""
-            kullanım: Listender listender-parcali-olcum <klasör|wav> [--gercek-zamanli]
-                      [--durak <sn>] [--en-kisa <sn>] [--en-uzun <sn>] [--basislar <sn,sn,...>]
+            kullanım: Listender listender-parcali-olcum <klasör|wav> [--basislar <sn,sn,...>]
 
             """.utf8))
         return 2
     }
 
-    func sayilar(_ ad: String) -> [Double]? {
-        guard let sira = argumanlar.firstIndex(of: ad) else { return [] }
-        guard sira + 1 < argumanlar.count else { return nil }
-        let degerler = argumanlar[sira + 1].split(separator: ",").map { Double($0) }
-        return degerler.contains(nil) ? nil : degerler.compactMap { $0 }
+    var basislar: [Double] = []
+    if let sira = argumanlar.firstIndex(of: "--basislar") {
+        let degerler = sira + 1 < argumanlar.count
+            ? argumanlar[sira + 1].split(separator: ",").map { Double($0) } : [nil]
+        guard !degerler.contains(nil) else {
+            FileHandle.standardError.write(Data("--basislar sayı listesi olmalı: --basislar 2.9,6.4\n".utf8))
+            return 2
+        }
+        basislar = degerler.compactMap { $0 }
     }
-
-    guard let durak = sayilar("--durak"), let enKisa = sayilar("--en-kisa"),
-          let enUzun = sayilar("--en-uzun"), let basislar = sayilar("--basislar") else {
-        FileHandle.standardError.write(Data("seçeneklerin değeri saniye olmalı: --durak 0.35, --basislar 2.9,6.4\n".utf8))
-        return 2
-    }
-    let esikler = ParcaKesici.Esikler(
-        durakSaniye: durak.first ?? Ayarlar.parcaDurakSaniye,
-        enKisaParcaSaniye: enKisa.first ?? Ayarlar.parcaEnKisaSaniye,
-        enUzunParcaSaniye: enUzun.first ?? Ayarlar.parcaEnUzunSaniye)
-    let gercekZamanli = argumanlar.contains("--gercek-zamanli")
 
     var klasorMu: ObjCBool = false
     guard FileManager.default.fileExists(atPath: girdi, isDirectory: &klasorMu) else {
@@ -65,13 +56,9 @@ func parcaliOlcumuKos(_ argumanlar: [String]) -> Int32 {
             let cozumleyici = Cozumleyici { FileHandle.standardError.write(Data("  \($0)\n".utf8)) }
             try await cozumleyici.yukle()
 
-            FileHandle.standardError.write(Data(String(
-                format: "eşikler: durak %.2f sn, en kısa %.1f sn, en uzun %.1f sn, %@\n",
-                esikler.durakSaniye, esikler.enKisaParcaSaniye, esikler.enUzunParcaSaniye,
-                gercekZamanli ? "gerçek zamanlı" : "bir kerede").utf8))
-            print("| ses | süre (sn) | tek: bekleme (sn) | tek: kelime hatası | tek: biçim farkı "
-                  + "| parça | parçalı: bekleme (sn) | parçalı: kelime hatası | parçalı: biçim farkı |")
-            print("|---|---|---|---|---|---|---|---|---|")
+            print("| ses | süre (sn) | pencere | bir kerede: çözme (sn) | gerçek hızda: bekleme (sn) "
+                  + "| kelime hatası | biçim farkı | birebir aynı |")
+            print("|---|---|---|---|---|---|---|---|")
 
             for ses in sesler {
                 let ornekler = try SesDosyasi.oku16kHz(ses.path)
@@ -79,25 +66,21 @@ func parcaliOlcumuKos(_ argumanlar: [String]) -> Int32 {
                 let dogruYolu = ses.deletingPathExtension().appendingPathExtension("txt")
                 let dogru = klasorMu.boolValue ? try String(contentsOf: dogruYolu, encoding: .utf8) : nil
 
-                let tekBasi = Date()
-                let tek = try await tekSeferlikCoz(cozumleyici, ornekler, basislar: basislar)
-                let tekBekleme = Date().timeIntervalSince(tekBasi)
-
-                let parcali = try await parcaliCoz(
-                    cozumleyici, ornekler, basislar: basislar, esikler: esikler, gercekZamanli: gercekZamanli)
+                let kerede = try await pencereliCoz(cozumleyici, ornekler, basislar: basislar, gercekZamanli: false)
+                let gercek = try await pencereliCoz(cozumleyici, ornekler, basislar: basislar, gercekZamanli: true)
 
                 FileHandle.standardError.write(Data(
-                    "\(ad) tek:     \(tek)\n\(ad) parçalı: \(parcali.metin)\n".utf8))
+                    "\(ad) bir kerede:   \(kerede.metin)\n\(ad) gerçek hızda: \(gercek.metin)\n".utf8))
 
-                func olcu(_ metin: String) -> String {
-                    guard let dogru else { return "- | -" }
-                    return String(format: "%%%.1f | %d",
-                                  HizOlcumu.kelimeHataOrani(dogru: dogru, bulunan: metin) * 100,
-                                  HizOlcumu.bicimFarki(dogru: dogru, bulunan: metin))
-                }
-                print(String(format: "| %@ | %.1f | %.2f | %@ | %d | %.2f | %@ |",
-                             ad, Double(ornekler.count) / Ayarlar.ornekleme, tekBekleme, olcu(tek),
-                             parcali.parcaSayisi, parcali.bekleme, olcu(parcali.metin)))
+                let olcu = dogru.map {
+                    String(format: "%%%.1f | %d",
+                           HizOlcumu.kelimeHataOrani(dogru: $0, bulunan: gercek.metin) * 100,
+                           HizOlcumu.bicimFarki(dogru: $0, bulunan: gercek.metin))
+                } ?? "- | -"
+                print(String(format: "| %@ | %.1f | %d | %.2f | %.2f | %@ | %@ |",
+                             ad, Double(ornekler.count) / Ayarlar.ornekleme, gercek.pencereSayisi,
+                             kerede.bekleme, gercek.bekleme, olcu,
+                             gercek.metin == kerede.metin ? "evet" : "HAYIR"))
             }
         } catch {
             FileHandle.standardError.write(Data("HATA: \(error)\n".utf8))
@@ -109,20 +92,13 @@ func parcaliOlcumuKos(_ argumanlar: [String]) -> Int32 {
     return cikisKodu
 }
 
-/// Uygulamanın bugünkü yolu: kaydın tamamı tek seferde, basış varsa zaman damgalarıyla çözülür.
-private func tekSeferlikCoz(_ cozumleyici: Cozumleyici, _ ornekler: [Float], basislar: [Double]) async throws -> String {
-    let sonuc = try await cozumleyici.cozumleAyrintili(ornekler, kelimeZamanlari: !basislar.isEmpty)
-    if basislar.isEmpty { return sonuc.metin }
-    return Duzeltici.birlestir(Duzeltici.bolumlereAyir(sonuc.kelimeler, basislar: basislar))
-}
-
-/// Sesi 0,1 sn'lik bloklarla parçalı çözücüye verir ve tuş bırakılmış gibi sonucu bekler.
-/// Hiç kesim olmazsa uygulamadaki gibi tek seferlik yola düşer.
-private func parcaliCoz(
-    _ cozumleyici: Cozumleyici, _ ornekler: [Float], basislar: [Double],
-    esikler: ParcaKesici.Esikler, gercekZamanli: Bool
-) async throws -> (metin: String, parcaSayisi: Int, bekleme: Double) {
-    let parcali = ParcaliCozucu(esikler: esikler) { try await cozumleyici.cozumleAyrintili($0, kelimeZamanlari: $1) }
+/// Sesi 0,1 sn'lik bloklarla pencere pencere çözücüye verir ve tuş bırakılmış gibi sonucu bekler.
+/// `gercekZamanli` ise bloklar kayıt hızında verilir; değilse hepsi bir kerede verilir ve bekleme
+/// çözmenin tamamının süresidir.
+private func pencereliCoz(
+    _ cozumleyici: Cozumleyici, _ ornekler: [Float], basislar: [Double], gercekZamanli: Bool
+) async throws -> (metin: String, pencereSayisi: Int, bekleme: Double) {
+    let pencereli = PencereliCozucu(coz: .cozumleyiciyle(cozumleyici))
     let blok = Int(Ayarlar.ornekleme / 10)
     var kalanBasislar = basislar.sorted()
     let baslangic = Date()
@@ -134,16 +110,13 @@ private func parcaliCoz(
             if bekleme > 0 { try await Task.sleep(nanoseconds: UInt64(bekleme * 1_000_000_000)) }
         }
         while let ilk = kalanBasislar.first, ilk * Ayarlar.ornekleme < Double(son) {
-            parcali.basisEkle(ilk)
+            pencereli.basisEkle(ilk)
             kalanBasislar.removeFirst()
         }
-        parcali.ornekEkle(Array(ornekler[bas..<son]))
+        pencereli.ornekEkle(Array(ornekler[bas..<son]))
     }
 
-    let birakildi = Date()
-    if let sonuc = try await parcali.bitir() {
-        return (sonuc.metin, sonuc.parcaSayisi, Date().timeIntervalSince(birakildi))
-    }
-    let metin = try await tekSeferlikCoz(cozumleyici, ornekler, basislar: basislar)
-    return (metin, 1, Date().timeIntervalSince(birakildi))
+    let birakildi = gercekZamanli ? Date() : baslangic
+    let sonuc = try await pencereli.bitir(tumSes: ornekler)
+    return (sonuc.metin, sonuc.pencereSayisi, Date().timeIntervalSince(birakildi))
 }

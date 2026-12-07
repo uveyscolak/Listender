@@ -130,7 +130,7 @@ if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
     exit(0)
 }
 
-// Tanı komutu: tek seferlik ve parçalı (konuşurken) çözmeyi aynı seslerde yan yana ölçer.
+// Tanı komutu: pencere pencere çözmeyi bir kerede ve gerçek hızda beslenen seste yan yana ölçer.
 if CommandLine.arguments.dropFirst().first == "listender-parcali-olcum" {
     exit(parcaliOlcumuKos(Array(CommandLine.arguments.dropFirst(2))))
 }

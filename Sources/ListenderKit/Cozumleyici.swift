@@ -209,6 +209,105 @@ public final class Cozumleyici: @unchecked Sendable {
         return Array(ornekler[..<bitis])
     }
 
+    // MARK: Pencere pencere çözme
+
+    /// Kayıt sürerken çözülen bir pencerenin ya da kaydın kalanının sonucu. Saatler kaydın
+    /// başından saniyedir.
+    public struct PencereSonucu: Sendable {
+        /// Pencerenin token'ları; metin bütün pencerelerin token'ları birlikte çözülerek kurulur.
+        public var tokenlar: [Int]
+        /// Segment başına bir öğe: segmentin metni, başı ve sonu.
+        public var segmentler: [ZamanliKelime]
+        /// Kelime zaman damgaları; yalnız damgalı çözülen pencerede dolar.
+        public var kelimeler: [ZamanliKelime]
+        /// Sonraki pencerenin kayıttaki başlangıcı (örnek sırası); kalanın sonucunda nil.
+        public var sonrakiBaslangic: Int?
+    }
+
+    /// Uzun kaydın `baslangic`'taki penceresini, WhisperKit kaydın tamamını çözerken o pencereyi
+    /// nasıl çözecekse öyle çözer: aynı 30 sn'lik dilim, aynı seçenekler, önceki metne koşullama yok.
+    ///
+    /// - Parameters:
+    ///   - ses: Kaydın şu ana kadarki ham sesi; `baslangic`'tan sonra en az `pencereGerekenOrnek` örnek olmalı.
+    ///   - baslangic: Pencerenin kayıttaki başlangıcı, örnek sırası.
+    ///   - kelimeZamanlari: Kelime zaman damgaları istensin mi.
+    /// - Throws: `Hata.modelYuklenmedi`, `Hata.pencereSesiKisa` ya da WhisperKit'in hatası.
+    ///
+    /// Dilim kendi tepesine göre yükseltilir, kaydın tamamına göre değil. Böylece pencerenin sonucu
+    /// sonradan gelecek sese bağlı olmaz; kayıt sürerken çözmek ile kayıt bitince çözmek aynı metni verir.
+    public func pencereCoz(_ ses: [Float], baslangic: Int, kelimeZamanlari: Bool) async throws -> PencereSonucu {
+        guard let whisper, let tokenizer = whisper.tokenizer else { throw Hata.modelYuklenmedi }
+        guard ses.count - baslangic >= Self.pencereGerekenOrnek else { throw Hata.pencereSesiKisa }
+
+        // İkinci pencerenin açılması için WhisperKit'in pencere sonu payından (1 sn) fazla ses verilir;
+        // görev ikinci pencere açılırken durur.
+        let dilim = tepeNormalize(Array(ses[baslangic..<(baslangic + Self.pencereGerekenOrnek)]))
+        let gorev = IlkPencereGorevi(
+            currentTimings: whisper.currentTimings, progress: nil,
+            audioProcessor: whisper.audioProcessor, audioEncoder: whisper.audioEncoder,
+            featureExtractor: whisper.featureExtractor, segmentSeeker: whisper.segmentSeeker,
+            textDecoder: whisper.textDecoder, tokenizer: tokenizer)
+        let secenekler = cozmeSecenekleri(kelimeZamanlari: kelimeZamanlari)
+        let calisma = Task { try await gorev.run(audioArray: dilim, decodeOptions: secenekler) }
+
+        do {
+            _ = try await calisma.value
+        } catch is CancellationError {
+            // Görevi ikinci pencere açılınca IlkPencereGorevi durdurdu; beklenen bitiş budur.
+        }
+        guard let sonraki = gorev.sonrakiBaslangic else { throw Hata.pencereSesiKisa }
+
+        return pencereSonucu(gorev.segmentler, kaydirma: baslangic, sonrakiBaslangic: baslangic + sonraki)
+    }
+
+    /// Kaydın `baslangic`'tan sonraki kalanını çözer: sondaki sessizlik kaydın tamamında kırpılır,
+    /// kalan dilim kendi tepesine yükseltilip çözülür. Kısa kayıtta (hiç pencere çözülmediyse)
+    /// `baslangic` sıfırdır ve bu, kaydın tamamını tek seferde çözmekle aynıdır.
+    public func kalaniCoz(_ ses: [Float], baslangic: Int, kelimeZamanlari: Bool) async throws -> PencereSonucu {
+        guard let whisper else { throw Hata.modelYuklenmedi }
+
+        let kirpilmis = sondakiSessizligiKirp(ses)
+        guard kirpilmis.count > baslangic else {
+            return PencereSonucu(tokenlar: [], segmentler: [], kelimeler: [], sonrakiBaslangic: nil)
+        }
+        let sonuclar = try await whisper.transcribe(
+            audioArray: tepeNormalize(Array(kirpilmis[baslangic...])),
+            decodeOptions: cozmeSecenekleri(kelimeZamanlari: kelimeZamanlari))
+
+        return pencereSonucu(sonuclar.flatMap(\.segments), kaydirma: baslangic, sonrakiBaslangic: nil)
+    }
+
+    /// Pencerelerin token'larından metni WhisperKit'in kaydın tamamında yaptığı gibi kurar.
+    public func pencereMetni(_ pencereler: [PencereSonucu]) -> String {
+        guard let tokenizer = whisper?.tokenizer else { return "" }
+        let kelimeTokenlari = pencereler.flatMap(\.tokenlar).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+        return tokenizer.decode(tokens: kelimeTokenlari)
+            .trimmingCharacters(in: .whitespaces)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Pencere sesinin en az uzunluğu: 30 sn'lik pencere ve WhisperKit'in pencere sonu payını aşan ek.
+    public static let pencereGerekenOrnek = Int(Ayarlar.ornekleme * Ayarlar.pencereGerekenSaniye)
+
+    private func pencereSonucu(
+        _ segmentler: [TranscriptionSegment], kaydirma: Int, sonrakiBaslangic: Int?
+    ) -> PencereSonucu {
+        let kaydirmaSaniye = Double(kaydirma) / Ayarlar.ornekleme
+        let ozelTokenBasi = whisper?.tokenizer?.specialTokens.specialTokenBegin ?? Int.max
+        return PencereSonucu(
+            tokenlar: segmentler.flatMap(\.tokens),
+            segmentler: segmentler.map {
+                ZamanliKelime(metin: whisper?.tokenizer?.decode(tokens: $0.tokens.filter { $0 < ozelTokenBasi }) ?? $0.text,
+                              baslangic: Double($0.start) + kaydirmaSaniye,
+                              bitis: Double($0.end) + kaydirmaSaniye)
+            },
+            kelimeler: segmentler.compactMap(\.words).flatMap { $0 }.map {
+                ZamanliKelime(metin: $0.word, baslangic: Double($0.start) + kaydirmaSaniye,
+                              bitis: Double($0.end) + kaydirmaSaniye)
+            },
+            sonrakiBaslangic: sonrakiBaslangic)
+    }
+
     private func modelDiskteVarMi() -> Bool {
         guard let icerik = try? FileManager.default.contentsOfDirectory(
             at: Ayarlar.modelKlasoru, includingPropertiesForKeys: nil) else { return false }
@@ -217,9 +316,11 @@ public final class Cozumleyici: @unchecked Sendable {
 
     public enum Hata: LocalizedError {
         case modelYuklenmedi
+        case pencereSesiKisa
         public var errorDescription: String? {
             switch self {
             case .modelYuklenmedi: return "Model henüz yüklenmedi."
+            case .pencereSesiKisa: return "Pencereyi çözmeye yetecek ses yok."
             }
         }
     }

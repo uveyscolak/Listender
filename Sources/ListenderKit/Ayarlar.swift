@@ -74,16 +74,12 @@ public enum Ayarlar {
 
     // MARK: Konuşurken çevirme
 
-    /// Kayıt sürerken ses duraklardan parçalara kesilip arka planda çözülür; tuş
-    /// bırakılınca yalnız son parça kalır. Bu kadar süren sessizlik parça sınırıdır.
-    public static let parcaDurakSaniye: Double = 0.35
-    /// Bundan kısa parça kesilmez, sonrakiyle birleşir: kısa parçada whisper'ın
-    /// bağlamı az kalır ve parçanın kendi tepesine yükseltilen gürültü uydurmaya yol açar.
-    public static let parcaEnKisaSaniye: Double = 3
-    /// Bu kadar süre durak gelmezse parça en sessiz yerinden zorla kesilir.
-    public static let parcaEnUzunSaniye: Double = 25
-    /// Pencere RMS'i kaydın en yüksek penceresinin bu katının altındaysa sessiz sayılır (-20 dB).
-    public static let parcaSessizlikOrani: Float = 0.1
+    /// Kayıt sürerken bir pencereyi çözmeye başlamak için o pencerenin başından sonra
+    /// gereken ses: whisper'ın 30 sn'lik penceresi, pencere sonu payı (1 sn) ve 0,5 sn ek.
+    /// Bu kadar ses olunca WhisperKit ikinci pencereyi açar ve atlama noktası okunur.
+    public static let pencereGerekenSaniye: Double = 31.5
+    /// Whisper'ın bir penceresinin uzunluğu; içine düzeltme tuşu basışı düşen pencere kelime zaman damgalarıyla çözülür.
+    public static let pencereSaniye: Double = 30
 
     // MARK: Whisper
 
