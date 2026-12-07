@@ -45,6 +45,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
     private var mikrofonHazir = false
     private var kayitta = false
     private var kayitBasladi = Date()
+    /// Bu kayıtta düzeltme tuşuna basılan anlar, kaydın başından saniye.
+    private var duzeltmeAnlari: [Double] = []
     private var girisIzlemeVar = false
     private var erisilebilirlikVar = false
 
@@ -98,6 +100,7 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             tus: KullaniciAyarlari.kayitTusu,
             basildi: { [weak self] in self?.kaydiBaslat(); self?.sesKisici?.tusBasildi() },
             birakildi: { [weak self] in self?.kaydiBitir(); self?.sesKisici?.tusBirakildi() })
+        tusDinleyici.duzeltmeBasildi = { [weak self] in self?.duzeltmeIsaretle() }
         tusDinleyici.izinSorunu = { [weak self] sorunVar in
             guard let self else { return }
             if sorunVar {
@@ -383,11 +386,17 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
         uyariyiKapat()
         kayitta = true
         kayitBasladi = Date()
+        duzeltmeAnlari = []
         kaydedici.kaydiBaslat(onKayitAl: !KullaniciAyarlari.kayittaSesiKis, sinirAsildi: { [weak self] in
             Task { @MainActor in self?.kaydiBitir() }
         })
         ikonYaz(Ikon.kayit)
         durumYaz("Kayıt… (bırakınca yazılır)")
+    }
+
+    private func duzeltmeIsaretle() {
+        guard kayitta else { return }
+        duzeltmeAnlari.append(kaydedici.kayitKonumu())
     }
 
     /// Akış canlıysa true. Ölüyse motoru yeniden kurmayı dener; kurulamazsa
@@ -437,10 +446,11 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
             bitir("Çok kısa — atlandı")
             return
         }
-        Task { await isle(ses, sure: sure) }
+        let anlar = duzeltmeAnlari
+        Task { await isle(ses, sure: sure, duzeltmeAnlari: anlar) }
     }
 
-    private func isle(_ ses: [Float], sure: TimeInterval) async {
+    private func isle(_ ses: [Float], sure: TimeInterval, duzeltmeAnlari: [Double]) async {
         let rms = rmsHesapla(ses)
         Gunluk.yaz(String(format: "kayıt %.1f sn (tuş %.1f sn), %d örnek, RMS=%.4f",
                           Double(ses.count) / Ayarlar.ornekleme, sure, ses.count, rms))
@@ -464,8 +474,8 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
 
         do {
             durumYaz("Yazıya çevriliyor…")
-            let sonuc = try await cozumleyici.cozumleAyrintili(ses)
-            let ham = sonuc.metin
+            let sonuc = try await cozumleyici.cozumleAyrintili(ses, kelimeZamanlari: !duzeltmeAnlari.isEmpty)
+            var ham = sonuc.metin
             Gunluk.metin("ham transkript", ham)
 
             guard !ham.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -475,6 +485,16 @@ public final class UygulamaDelegesi: NSObject, NSApplicationDelegate {
                 if rms >= Ayarlar.sessizlikRMS { bosDonusuTesshisEt(ses, sonuc: sonuc) }
                 basarisizBitir("Boş — bir şey duyulmadı", dal: "boş transkript")
                 return
+            }
+
+            if !duzeltmeAnlari.isEmpty {
+                ham = Duzeltici.birlestir(Duzeltici.bolumlereAyir(sonuc.kelimeler, basislar: duzeltmeAnlari))
+                Gunluk.yaz("düzeltme tuşu: \(duzeltmeAnlari.count) basış")
+                Gunluk.metin("düzeltilmiş transkript", ham)
+                guard !ham.isEmpty else {
+                    bitir("Düzeltmeyle silindi")
+                    return
+                }
             }
 
             durumYaz("Temizleniyor…")

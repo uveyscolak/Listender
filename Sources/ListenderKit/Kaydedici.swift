@@ -252,6 +252,16 @@ public final class Kaydedici {
         sinirGeriCagrisi = sinirAsildi
     }
 
+    /// Kaydın şu ana kadarki uzunluğu, saniye; kaydedilen dizinin başından
+    /// (pre-roll dahil) ölçülür. Tap sesi ~100 ms'lik bloklarla verdiği için son
+    /// bloktan bu yana geçen süre de eklenir. Düzeltme tuşunun basış anı bununla
+    /// tutulur.
+    public func kayitKonumu() -> Double {
+        kilit.lock()
+        defer { kilit.unlock() }
+        return Double(kayitliOrnek) / Ayarlar.ornekleme + Date().timeIntervalSince(sonBlokZamani)
+    }
+
     /// Parçaların birleşiminden en son `enFazla` örneği döndürür.
     static func sonOrnekler(_ parcalar: [[Float]], enFazla: Int) -> [Float] {
         Array(parcalar.joined().suffix(max(0, enFazla)))

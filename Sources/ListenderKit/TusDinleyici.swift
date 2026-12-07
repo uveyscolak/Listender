@@ -23,6 +23,10 @@ public final class TusDinleyici {
     private let basildi: () -> Void
     private let birakildi: () -> Void
 
+    /// Kayıt tuşu basılıyken sol Shift'e basılınca çağrılır (düzeltme tuşu).
+    /// Kayıt tuşu Shift'se çağrılmaz. Ana kuyrukta çağrılır.
+    public var duzeltmeBasildi: (() -> Void)?
+
     /// İzin sorunu bildirimi: true = tap üst üste kapalı bulunuyor, izin eksik
     /// olabilir; false = düzeldi. Timer tap'in kendi thread'inde çalıştığı için
     /// çağrılar ana kuyruğa taşınır.
@@ -175,9 +179,19 @@ public final class TusDinleyici {
             return
         }
         let seciliTus = guncelTus()
-        guard tur == .flagsChanged,
-              olay.getIntegerValueField(.keyboardEventKeycode) == seciliTus.tusKodu
-        else { return }
+        guard tur == .flagsChanged else { return }
+        let tusKodu = olay.getIntegerValueField(.keyboardEventKeycode)
+
+        // Düzeltme tuşu: yalnız basış anı sayılır, bırakış yok sayılır.
+        if tusKodu == KayitTusu.solShift.tusKodu, basiliMi,
+           seciliTus != .solShift, seciliTus != .sagShift {
+            if (olay.flags.rawValue & KayitTusu.solShift.bayrakBiti) != 0, let duzeltmeBasildi {
+                DispatchQueue.main.async(execute: duzeltmeBasildi)
+            }
+            return
+        }
+
+        guard tusKodu == seciliTus.tusKodu else { return }
 
         // Bayrak duruyorsa basıldı, kalktıysa bırakıldı.
         let simdiBasili = (olay.flags.rawValue & seciliTus.bayrakBiti) != 0
