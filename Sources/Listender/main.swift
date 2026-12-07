@@ -130,6 +130,12 @@ if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
     exit(0)
 }
 
+// Tanı komutu: sabit test setinde çözme süresini ve kelime hatasını ölçer
+// (scripts/hiz-olcumu.sh çağırır).
+if CommandLine.arguments.dropFirst().first == "listender-hiz-olcumu" {
+    exit(hizOlcumunuKos(Array(CommandLine.arguments.dropFirst(2))))
+}
+
 // Tanı komutu: canlı mikrofonu dinler ve HER KANALIN sinyal seviyesini ayrı
 // ayrı raporlar. Amaç, "ses gelmiyor" şikâyetinde sorunun nerede olduğunu
 // kesinleştirmek: donanım hiç sinyal vermiyor mu, yoksa sinyal belirli bir
