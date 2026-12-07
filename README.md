@@ -64,6 +64,15 @@ Menü çubuğundaki ikon durumu gösterir:
 Yarım saniyeden kısa basmalar yok sayılır (yanlışlıkla basma filtresi). Tuşa
 basmadan önceki yarım saniye de kayda girer, böylece ilk hece yutulmaz.
 
+**Düzeltme tuşu:** Konuşurken yanlış söylediğin yeri kayıt tuşunu bırakmadan
+düzeltebilirsin. Kayıt sürerken **sol Shift**'e bir kez bas ve yanlış yeri biraz
+geriden doğru haliyle yeniden söyle: "Kolyeyi salı günü kargoya ver" · Shift ·
+"çarşamba günü kargoya ver" → "Kolyeyi çarşamba günü kargoya ver". Düzeltme,
+önceki metnin son 15 kelimesinde en çok benzediği yere oturur; ondan sonra
+söylediğin her şey arkaya eklenir. Bir kayıtta birkaç kez basabilirsin. Shift'e
+basıp hiçbir şey söylemezsen son nefes arasından beri söylenen parça silinir.
+Kayıt tuşu Shift seçiliyse düzeltme tuşu kapalıdır.
+
 ## Kayıt tuşunu değiştirme
 
 Menü çubuğu ikonuna tıklayıp "Kayıt tuşu: …" alt menüsünden sol/sağ Control,
