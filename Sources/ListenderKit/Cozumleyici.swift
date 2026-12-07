@@ -70,6 +70,15 @@ public final class Cozumleyici: @unchecked Sendable {
         public var metin: String
         public var dil: String
         public var segmentler: [SegmentOlcumu]
+        /// Kelime zaman damgaları; yalnız `kelimeZamanlari: true` istenince dolar.
+        public var kelimeler: [ZamanliKelime] = []
+    }
+
+    /// Whisper'ın bir kelimeyi sesin hangi saniyeleri arasında duyduğu.
+    public struct ZamanliKelime: Sendable {
+        public var metin: String
+        public var baslangic: Double
+        public var bitis: Double
     }
 
     /// Bir segmentin karar ölçümleri. Boş transkriptin sebebi bu üç sayıda saklı:
@@ -83,7 +92,9 @@ public final class Cozumleyici: @unchecked Sendable {
         public var karakterSayisi: Int
     }
 
-    public func cozumleAyrintili(_ ornekler: [Float]) async throws -> Sonuc {
+    /// `kelimeZamanlari` true ise sonuç kelime zaman damgalarını da taşır
+    /// (düzeltme tuşuna basılmış kayıtta gerekir; çözmeyi biraz uzatır).
+    public func cozumleAyrintili(_ ornekler: [Float], kelimeZamanlari: Bool = false) async throws -> Sonuc {
         guard let whisper else { throw Hata.modelYuklenmedi }
 
         let kirpilmis = sondakiSessizligiKirp(ornekler)
@@ -92,7 +103,7 @@ public final class Cozumleyici: @unchecked Sendable {
 
         let hazir = tepeNormalize(kirpilmis)
         let sonuclar: [TranscriptionResult] = try await whisper.transcribe(
-            audioArray: hazir, decodeOptions: cozmeSecenekleri())
+            audioArray: hazir, decodeOptions: cozmeSecenekleri(kelimeZamanlari: kelimeZamanlari))
 
         let metin = sonuclar
             .map(\.text)
@@ -108,10 +119,15 @@ public final class Cozumleyici: @unchecked Sendable {
                 karakterSayisi: $0.text.trimmingCharacters(in: .whitespacesAndNewlines).count)
         }
 
+        let kelimeler = sonuclar.flatMap(\.allWords).map {
+            ZamanliKelime(metin: $0.word, baslangic: Double($0.start), bitis: Double($0.end))
+        }
+
         return Sonuc(
             metin: metin,
             dil: sonuclar.first?.language ?? Ayarlar.dil,
-            segmentler: segmentler)
+            segmentler: segmentler,
+            kelimeler: kelimeler)
     }
 
     /// Çözme seçenekleri.
@@ -146,12 +162,13 @@ public final class Cozumleyici: @unchecked Sendable {
     /// `compressionRatioThreshold` (2,4) ve `logProbThreshold` (-1,0)
     /// varsayılanda bırakıldı: ikisi de tekrar döngüsüne ve çöp çıktıya karşı
     /// gerçek koruma, belirtiyle ilgileri yok.
-    private func cozmeSecenekleri() -> DecodingOptions {
+    private func cozmeSecenekleri(kelimeZamanlari: Bool = false) -> DecodingOptions {
         DecodingOptions(
             task: .transcribe,                  // dikte, çeviri değil
             language: Ayarlar.dil,              // sabit Türkçe, otomatik algılama yok
             usePrefillPrompt: true,             // <|tr|> token'ını zorlar — KAPATILMAMALI
             detectLanguage: false,              // dil zaten sabit, tespit turu gereksiz
+            wordTimestamps: kelimeZamanlari,
             firstTokenLogProbThreshold: nil)    // boş transkriptin kök nedeni; bkz. üstteki not
     }
 
