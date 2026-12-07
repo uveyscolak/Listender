@@ -54,4 +54,24 @@ struct HizOlcumuTests {
     func bosOrtanca() {
         #expect(HizOlcumu.ortanca([]) == 0)
     }
+
+    @Test("Aynı yazılan metnin biçim farkı sıfırdır")
+    func bicimFarkiYok() {
+        #expect(HizOlcumu.bicimFarki(dogru: "Kolyeyi salı günü kargoya ver.", bulunan: "Kolyeyi salı günü kargoya ver.") == 0)
+    }
+
+    @Test("Cümle ortasına giren nokta ve büyük harf iki biçim farkıdır")
+    func ortadakiNoktaVeBuyukHarf() {
+        #expect(HizOlcumu.bicimFarki(dogru: "Kolyeyi salı günü kargoya ver.", bulunan: "Kolyeyi salı günü. Kargoya ver.") == 2)
+    }
+
+    @Test("Eksik kelime biçim farkı sayılmaz")
+    func eksikKelimeBicimDegil() {
+        #expect(HizOlcumu.bicimFarki(dogru: "Kolyeyi salı günü kargoya ver.", bulunan: "Kolyeyi günü kargoya ver.") == 0)
+    }
+
+    @Test("Boş metinde biçim farkı sıfırdır")
+    func bosMetinBicim() {
+        #expect(HizOlcumu.bicimFarki(dogru: "", bulunan: "Kargo yarın gelir.") == 0)
+    }
 }

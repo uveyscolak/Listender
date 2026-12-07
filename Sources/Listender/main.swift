@@ -130,6 +130,11 @@ if CommandLine.arguments.dropFirst().first == "listender-ses-testi" {
     exit(0)
 }
 
+// Tanı komutu: tek seferlik ve parçalı (konuşurken) çözmeyi aynı seslerde yan yana ölçer.
+if CommandLine.arguments.dropFirst().first == "listender-parcali-olcum" {
+    exit(parcaliOlcumuKos(Array(CommandLine.arguments.dropFirst(2))))
+}
+
 // Tanı komutu: sabit test setinde çözme süresini ve kelime hatasını ölçer
 // (scripts/hiz-olcumu.sh çağırır).
 if CommandLine.arguments.dropFirst().first == "listender-hiz-olcumu" {
