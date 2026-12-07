@@ -204,39 +204,24 @@ struct BosKayitTests {
 
     @Test("Klasör sınırı aşılınca en eskisi silinir")
     func eskilerSilinir() throws {
-        let klasor = SesDosyasi.bosKayitKlasoru
-        let yonetici = FileManager.default
+        // Geçici klasörde çalışır; gerçek bos-kayitlar klasörüne dokunmaz.
+        let klasor = FileManager.default.temporaryDirectory
+            .appendingPathComponent("listender-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: klasor) }
 
-        // Testin kendi dosyaları dışındakilere dokunmamak için önce mevcut
-        // durumu say; test sonunda yalnız kendi yazdıklarını siler.
-        let oncekiDosyalar: [URL] = (try? yonetici.contentsOfDirectory(
-            at: klasor, includingPropertiesForKeys: [])) ?? []
-        let oncekiler = Set(oncekiDosyalar.map { $0.lastPathComponent })
-
+        // Değiştirme tarihleri farklı olsun diye her dosyanın tarihi elle ileri alınır.
         let ses = [Float](repeating: 0.1, count: 1600)
         var yazilanlar: [URL] = []
-        defer { for yol in yazilanlar { try? yonetici.removeItem(at: yol) } }
-
-        // Sınırı 3'e çekip 5 dosya yaz: en eski 2'si silinmeli.
         for i in 0..<5 {
             let zaman = Date().addingTimeInterval(Double(i))
-            if let yol = SesDosyasi.bosKaydiSakla(ses, zaman: zaman, enFazla: 3) {
-                yazilanlar.append(yol)
-            }
+            let yol = try #require(SesDosyasi.bosKaydiSakla(ses, zaman: zaman, klasor: klasor))
+            try FileManager.default.setAttributes([.modificationDate: zaman], ofItemAtPath: yol.path)
+            yazilanlar.append(yol)
         }
+        SesDosyasi.eskileriSil(enFazla: 3, klasor: klasor)
 
-        let sonrakiDosyalar: [URL] = (try? yonetici.contentsOfDirectory(
-            at: klasor, includingPropertiesForKeys: [])) ?? []
-        let sonrakiler: [String] = sonrakiDosyalar
-            .filter { $0.pathExtension.lowercased() == "wav" }
-            .map { $0.lastPathComponent }
-        let yeniler = sonrakiler.filter { !oncekiler.contains($0) }
-
-        #expect(yeniler.count <= 3)
-        // En son yazılan mutlaka duruyor olmalı.
-        if let sonuncu = yazilanlar.last {
-            #expect(yonetici.fileExists(atPath: sonuncu.path))
-        }
+        let kalanlar = try FileManager.default.contentsOfDirectory(atPath: klasor.path).sorted()
+        #expect(kalanlar == yazilanlar.suffix(3).map(\.lastPathComponent).sorted())
     }
 }
 

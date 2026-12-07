@@ -103,17 +103,19 @@ public enum SesDosyasi {
 
     /// Boş dönen kaydı teşhis klasörüne yazar ve klasörü `enFazla` dosyayla
     /// sınırlar (en eskisi silinir). Hata olursa yutulur — teşhis yazımı
-    /// dikteyi hiçbir zaman bozmaz.
+    /// dikteyi hiçbir zaman bozmaz. `klasor` testte geçici klasör verilsin diye
+    /// var; uygulama varsayılanı kullanır.
     @discardableResult
     public static func bosKaydiSakla(
-        _ ornekler: [Float], zaman: Date = Date(), enFazla: Int = 20
+        _ ornekler: [Float], zaman: Date = Date(), enFazla: Int = 20,
+        klasor: URL = bosKayitKlasoru
     ) -> URL? {
         guard !ornekler.isEmpty else { return nil }
 
         let bicimlendirici = DateFormatter()
         bicimlendirici.dateFormat = "yyyy-MM-dd_HH-mm-ss-SSS"
         let taban = bicimlendirici.string(from: zaman)
-        let hedef = benzersizHedef(taban: taban)
+        let hedef = benzersizHedef(taban: taban, klasor: klasor)
 
         do {
             try wavYaz(ornekler, hedef)
@@ -122,29 +124,29 @@ public enum SesDosyasi {
             return nil
         }
 
-        eskileriSil(enFazla: enFazla)
+        eskileriSil(enFazla: enFazla, klasor: klasor)
         return hedef
     }
 
     /// `taban` adıyla henüz var olmayan bir dosya yolu üretir. Milisaniye
     /// çözünürlüğü aynı saniyedeki çakışmaları çoğunlukla önlüyor ama aynı
     /// milisaniyede iki boş kayıt gelirse (örn. testte) `-2`, `-3` eki eklenir.
-    private static func benzersizHedef(taban: String) -> URL {
+    private static func benzersizHedef(taban: String, klasor: URL) -> URL {
         let yonetici = FileManager.default
-        var aday = bosKayitKlasoru.appendingPathComponent("\(taban).wav")
+        var aday = klasor.appendingPathComponent("\(taban).wav")
         var sira = 2
         while yonetici.fileExists(atPath: aday.path) {
-            aday = bosKayitKlasoru.appendingPathComponent("\(taban)-\(sira).wav")
+            aday = klasor.appendingPathComponent("\(taban)-\(sira).wav")
             sira += 1
         }
         return aday
     }
 
     /// Klasörde en fazla `enFazla` wav bırakır, fazlasını eskiden başlayarak siler.
-    static func eskileriSil(enFazla: Int) {
+    static func eskileriSil(enFazla: Int, klasor: URL) {
         let yonetici = FileManager.default
         guard let icerik = try? yonetici.contentsOfDirectory(
-            at: bosKayitKlasoru,
+            at: klasor,
             includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
 
         let wavlar = icerik.filter { $0.pathExtension.lowercased() == "wav" }
