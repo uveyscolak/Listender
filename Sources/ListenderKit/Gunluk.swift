@@ -9,7 +9,7 @@ public enum Gunluk {
     private static let kuyruk = DispatchQueue(label: "listender.gunluk")
     private static let bicimlendirici: DateFormatter = {
         let f = DateFormatter()
-        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
         return f
     }()
 
@@ -18,7 +18,7 @@ public enum Gunluk {
     public static var metinleriDeYaz = false
 
     public static func yaz(_ mesaj: String) {
-        let satir = "\(bicimlendirici.string(from: Date())) \(mesaj)\n"
+        let satir = Gunluk.satir(mesaj, an: Date())
         kuyruk.async {
             FileHandle.standardError.write(Data(satir.utf8))
             let dosya = Ayarlar.logDosyasi
@@ -32,6 +32,11 @@ public enum Gunluk {
                 try? Data(satir.utf8).write(to: dosya)
             }
         }
+    }
+
+    /// Log satırı: milisaniyeli saat, mesaj ve satır sonu.
+    static func satir(_ mesaj: String, an: Date) -> String {
+        "\(bicimlendirici.string(from: an)) \(mesaj)\n"
     }
 
     /// Dikte metni gibi hassas içeriği yalnız `metinleriDeYaz` açıkken yazar.
