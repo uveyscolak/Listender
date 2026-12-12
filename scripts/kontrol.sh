@@ -72,7 +72,7 @@ fi
 # başka bir belirteç yolun içinde geçen metindir; başında "+" olan belirteç "yalnız bunlar" demektir.
 dosya_suz() {
   awk -v uzantilar="$1" -v belirtecler="$2" '
-    function testmi(y) { return (y ~ /\.(test|spec)\.[A-Za-z]+$/ || y ~ /(^|\/)(test|tests|__tests__|Tests)\// || y ~ /(^|\/)test_[^\/]*\.py$/) }
+    function testmi(y) { return (y ~ /\.(test|spec)(-yardimci)?\.[A-Za-z]+$/ || y ~ /(^|\/)(test|tests|__tests__|Tests)\// || y ~ /(^|\/)test_[^\/]*\.py$/) }
     function uyar(y, b) { if (b == "test") return testmi(y); if (b == "scripts") return (y ~ /^scripts\//); return index(y, b) > 0 }
     BEGIN { nu = split(uzantilar, U, ","); nb = (belirtecler == "-") ? 0 : split(belirtecler, B, ",") }
     {
@@ -277,8 +277,15 @@ derleme_kaldi=""
 
 # Uygulama ve testler tek seferde derlenir; ayrı `swift build` ve `swift test` birbirinin derlemesini geçersiz
 # kılıp her koşuda iki kez derliyordu (2026-12-12, Arıza 34).
+# Komut satırı araçlarının kendi Testing kitaplığını kullanan pakette test makrosu eklentisi ara sıra bulunmuyor;
+# eklentinin yolu bu yüzden açıkça verilir. Kitaplığı bağımlılık olarak alan paket kendi makrosunu derler.
 adim_derleme() {
-  if [ -f Package.swift ]; then swift build --build-tests || derleme_kaldi=1; [ -z "$derleme_kaldi" ]; return $?; fi
+  local eklenti="$(xcode-select -p 2>/dev/null)/usr/lib/swift/host/plugins/testing" ekler=""
+  if [ -d "$eklenti" ] && ! grep -q "swift-testing" Package.swift 2>/dev/null; then
+    ekler="-Xswiftc -plugin-path -Xswiftc $eklenti"
+  fi
+  # shellcheck disable=SC2086
+  if [ -f Package.swift ]; then swift build --build-tests $ekler || derleme_kaldi=1; [ -z "$derleme_kaldi" ]; return $?; fi
   if ls -d ./*.xcodeproj >/dev/null 2>&1; then xcodebuild build -quiet; return $?; fi
   echo "atlandı: Package.swift ya da .xcodeproj yok"
   return $ATLANDI
