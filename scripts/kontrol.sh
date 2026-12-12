@@ -273,8 +273,12 @@ adim_boyut() {
   return $sonuc
 }
 
+derleme_kaldi=""
+
+# Uygulama ve testler tek seferde derlenir; ayrı `swift build` ve `swift test` birbirinin derlemesini geçersiz
+# kılıp her koşuda iki kez derliyordu (2026-12-12, Arıza 34).
 adim_derleme() {
-  if [ -f Package.swift ]; then swift build; return $?; fi
+  if [ -f Package.swift ]; then swift build --build-tests || derleme_kaldi=1; [ -z "$derleme_kaldi" ]; return $?; fi
   if ls -d ./*.xcodeproj >/dev/null 2>&1; then xcodebuild build -quiet; return $?; fi
   echo "atlandı: Package.swift ya da .xcodeproj yok"
   return $ATLANDI
@@ -294,12 +298,13 @@ canli_testleri_yaz() {
 adim_test() {
   local hedefler hedef sonuc=0
   if [ ! -f Package.swift ]; then echo "atlandı: Package.swift yok, swift test koşmaz"; return $ATLANDI; fi
+  if [ -n "$derleme_kaldi" ]; then echo "atlandı: derleme kaldı, eski derlemeyle test koşmaz"; return $ATLANDI; fi
   canli_testleri_yaz '(^|/)[^/]*[Cc]anli[^/]*\.swift$'
-  if [ "$kip" = tam ]; then swift test --skip "[Cc]anli" ${KONTROL_HARIC:+--skip "$KONTROL_HARIC"}; return $?; fi
+  if [ "$kip" = tam ]; then swift test --skip-build --skip "[Cc]anli" ${KONTROL_HARIC:+--skip "$KONTROL_HARIC"}; return $?; fi
   hedefler=$(dosya_suz "swift" "-" < "$aday_listesi" | awk -F/ '($1 == "Sources" || $1 == "Tests") && NF > 2 { h = $2; sub(/Tests$/, "", h); print h }' | sort -u)
   if [ -z "$hedefler" ]; then echo "atlandı: ilgili hedef yok"; return $ATLANDI; fi
   for hedef in $hedefler; do
-    swift test --filter "$hedef" --skip "[Cc]anli" ${KONTROL_HARIC:+--skip "$KONTROL_HARIC"} || sonuc=1
+    swift test --skip-build --filter "$hedef" --skip "[Cc]anli" ${KONTROL_HARIC:+--skip "$KONTROL_HARIC"} || sonuc=1
   done
   return $sonuc
 }
